@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { BlocoNaSessao, Exercicio } from '../db';
+import { db, novoId, type BlocoCardio, type BlocoCronometrado, type BlocoLista, type BlocoNaSessao, type Exercicio } from '../db';
 import { corTempera, fmtRpe, nomeDoExercicio } from '../logica';
 import {
   comecar,
@@ -18,6 +18,7 @@ import {
   resumoFormato,
   sinal,
   terminar,
+  resumoPlano,
   totaisHyrox,
   totalTrocos,
   trocoAtual,
@@ -26,6 +27,7 @@ import {
   type Pontuacao,
 } from '../circuitos';
 import { bip, prepararSom } from '../som';
+import { distanciaParaCampo, fmtDistancia, lerDistancia, modalidade } from '../cardio';
 
 const ESCALA = [6, 7, 8, 8.5, 9, 10];
 const NOMES_FASE = { parado: '', preparar: 'Prepara', trabalho: 'Trabalho', descanso: 'Descanso', fim: 'Fim' };
@@ -44,8 +46,27 @@ function Passador(props: { rotulo: string; valor: number; aoMudar: (v: number) =
   );
 }
 
-/** Um Bloco cronometrado durante a Sessão: relógio, marcação de rondas ou troços e registo do resultado. */
-export function BlocoSessao(props: {
+type PropsBloco = {
+  resultado: BlocoNaSessao;
+  exercicios: Exercicio[];
+  agora: number;
+  melhor: { pontuacao: Pontuacao; data: number } | null;
+  anteriores: BlocoNaSessao[];
+  aoMudar: (r: BlocoNaSessao) => void;
+  aoAdicionarExercicio: () => void;
+};
+
+/** Um Bloco com resultado próprio durante a Sessão. */
+export function BlocoSessao(props: PropsBloco) {
+  const p = props.resultado.plano;
+  if (p.formato === 'lista') return <ListaSessao {...props} plano={p} />;
+  if (p.formato === 'cardio') return <CardioSessao {...props} plano={p} />;
+  return <CronometradoSessao {...props} plano={p} />;
+}
+
+/** Bloco cronometrado: relógio, marcação de rondas ou troços e registo do resultado. */
+function CronometradoSessao(props: {
+  plano: BlocoCronometrado;
   resultado: BlocoNaSessao;
   exercicios: Exercicio[];
   agora: number;
@@ -55,7 +76,7 @@ export function BlocoSessao(props: {
   aoAdicionarExercicio: () => void;
 }) {
   const { resultado: r, agora, exercicios } = props;
-  const b = r.plano;
+  const b = props.plano;
   const t = decorrido(r, agora);
   const estado = r.fim != null ? relogio(b, null) : relogio(b, t);
   const descanso = t != null && t >= 0 ? descansoCircuito(r, t) : 0;
@@ -87,9 +108,10 @@ export function BlocoSessao(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado.fase, r.fim]);
 
-  const nome = (id: string) => nomeDoExercicio(exercicios, id);
+  const nome = (id: string) => (id ? nomeDoExercicio(exercicios, id) : 'Livre');
   const p = pontuacao(r);
   const trocos = b.formato === 'fortime' && r.parciais?.length ? trocosDoResultado(r, props.anteriores) : [];
+  const porRonda = (b.formato === 'intervalos' || b.formato === 'emom') && !!b.alternar;
   const series = nSeries(b);
   const prefixoSerie = series > 1 ? `Série ${estado.serie} de ${series}, ` : '';
   // Exercício desta ronda (ou da próxima, durante o descanso) quando o Bloco alterna exercícios.
@@ -169,7 +191,9 @@ export function BlocoSessao(props: {
               const parcial = b.formato === 'fortime' && b.rondas === 1 ? r.parciais?.[i] : undefined;
               return (
                 <div key={i} ref={atual ? trocoRef : undefined} className={`item-bloco ${atual ? 'atual' : ''} ${feitoNaRonda || (b.formato === 'fortime' && !troco && r.fim != null) ? 'feito' : ''}`}>
-                  {r.inicio == null ? (
+                  {porRonda ? (
+                    <span><span className="lima num" style={{ marginRight: 10 }}>{i + 1}</span>{fmtItem(item, nome(item.exercicioId))}</span>
+                  ) : r.inicio == null ? (
                     <>
                       <span>{nome(item.exercicioId)}{item.kg ? ` (${String(item.kg).replace('.', ',')} kg)` : ''}</span>
                       <label className="linha lima pequeno" style={{ gap: 4 }}>
@@ -210,7 +234,7 @@ export function BlocoSessao(props: {
       <div className="controlos">
         {r.inicio == null && (
           <button className="botao botao-principal" onClick={() => { prepararSom(); props.aoMudar(comecar(r, Date.now())); }}>
-            Começar {resumoFormato(b)}
+            Começar
           </button>
         )}
 
@@ -270,6 +294,128 @@ export function BlocoSessao(props: {
               })}
             </div>
           </>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Mobilidade: marca cada exercício como feito; o Bloco fica feito quando estão todos. */
+function ListaSessao(props: PropsBloco & { plano: BlocoLista }) {
+  const { resultado: r, plano: b } = props;
+  const feitos = b.itens.map((_, i) => !!r.feitos?.[i]);
+  const marcarItem = (i: number) => {
+    const novos = feitos.map((f, j) => (j === i ? !f : f));
+    const todos = novos.length > 0 && novos.every(Boolean);
+    props.aoMudar({ ...r, feitos: novos, inicio: r.inicio ?? Date.now(), fim: todos ? r.fim ?? Date.now() : undefined });
+  };
+  const nFeitos = feitos.filter(Boolean).length;
+  return (
+    <>
+      <div className="sessao-series">
+        <span className="lima" style={{ fontSize: '0.9375rem' }}>{nFeitos} de {b.itens.length} feitos</span>
+        {b.itens.map((item, i) => (
+          <button key={i} className={`item-lista ${feitos[i] ? 'feito' : ''}`} aria-pressed={feitos[i]} onClick={() => marcarItem(i)}>
+            <span className="marca">{feitos[i] ? '✓' : ''}</span>
+            <span>{fmtItem(item, nomeDoExercicio(props.exercicios, item.exercicioId))}</span>
+          </button>
+        ))}
+        {!b.itens.length && <p className="lima">Esta lista não tem exercícios.</p>}
+        <button className="botao botao-texto" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={props.aoAdicionarExercicio}>Adicionar exercício à lista</button>
+      </div>
+      <div className="controlos">
+        {r.fim == null ? (
+          <button className="botao botao-principal" onClick={() => props.aoMudar({ ...r, feitos: b.itens.map(() => true), inicio: r.inicio ?? Date.now(), fim: Date.now() })}>
+            Marcar tudo como feito
+          </button>
+        ) : (
+          <div className="aviso" style={{ textAlign: 'center', fontWeight: 600 }}>Feito. Passa ao seguinte com a seta ›</div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Cardio dentro do dia: cronómetro opcional, duração e distância; guarda também no registo de cardio. */
+function CardioSessao(props: PropsBloco & { plano: BlocoCardio }) {
+  const { resultado: r, plano: b, agora } = props;
+  const m = modalidade(b.tipo);
+  const t = decorrido(r, agora);
+  const aCorrer = r.inicio != null && r.fim == null && r.cardioId == null;
+  const [duracao, setDuracao] = useState<string | null>(null);
+  const [distancia, setDistancia] = useState<string | null>(null);
+  const duracaoSeg = r.duracaoSeg ?? (r.fim != null && t != null ? Math.round(t / 1000) : b.duracaoSeg);
+  const distanciaM = r.distanciaM ?? b.distanciaM;
+
+  const guardar = async () => {
+    const seg = duracao != null ? lerTempo(duracao) : duracaoSeg;
+    const dist = distancia != null ? lerDistancia(distancia, b.tipo) : distanciaM;
+    if (!seg) return;
+    const id = r.cardioId ?? novoId();
+    await db.cardio.put({ id, tipo: b.tipo, data: r.inicio ?? Date.now() - seg * 1000, duracaoSeg: seg, distanciaM: dist ?? undefined, rpe: r.rpe, notas: r.notas });
+    props.aoMudar({ ...r, duracaoSeg: seg, distanciaM: dist ?? undefined, cardioId: id, fim: r.fim ?? Date.now(), inicio: r.inicio ?? Date.now() - seg * 1000 });
+    setDuracao(null);
+    setDistancia(null);
+  };
+
+  return (
+    <>
+      <div className="sessao-series">
+        <span className="lima" style={{ fontSize: '0.9375rem' }}>Objetivo: {resumoPlano(b)}</span>
+        {aCorrer && (
+          <div className="relogio" role="timer">
+            <span className="fase">{r.pausadoEm != null ? 'Em pausa' : m.nome}</span>
+            <span className="mostrador">{fmtTempo(Math.max(0, (t ?? 0) / 1000))}</span>
+            {b.duracaoSeg && <span className="lima" style={{ fontWeight: 600 }}>Faltam {fmtTempo(Math.max(0, b.duracaoSeg - (t ?? 0) / 1000))}</span>}
+          </div>
+        )}
+        {r.cardioId && (
+          <div className="placa" style={{ gap: 4, alignItems: 'center' }}>
+            <span className="lima pequeno">Registado no Cardio</span>
+            <span className="num" style={{ fontSize: '2rem', fontWeight: 800 }}>{fmtTempo(r.duracaoSeg ?? 0)}{r.distanciaM ? `, ${fmtDistancia(r.distanciaM, b.tipo)}` : ''}</span>
+          </div>
+        )}
+        {(r.fim != null || r.inicio == null) && (
+          <div className="grelha-campos">
+            <label className="campo">Duração (m:ss)
+              <input inputMode="numeric" value={duracao ?? (duracaoSeg ? fmtTempo(duracaoSeg) : '')} onChange={(e) => setDuracao(e.target.value)} />
+            </label>
+            {m.distancia && (
+              <label className="campo">Distância ({m.distancia})
+                <input inputMode="decimal" value={distancia ?? distanciaParaCampo(distanciaM, b.tipo)} onChange={(e) => setDistancia(e.target.value)} />
+              </label>
+            )}
+          </div>
+        )}
+        {r.fim != null && (
+          <div className="escala-rpe" role="group" aria-label="RPE (opcional)">
+            {ESCALA.map((v) => {
+              const cor = corTempera(v)!;
+              const on = r.rpe === v;
+              return (
+                <button key={v} aria-pressed={on} aria-label={`RPE ${fmtRpe(v)}`} onClick={() => props.aoMudar({ ...r, rpe: on ? undefined : v })} style={on ? { background: cor.fundo, color: cor.texto } : undefined}>
+                  {fmtRpe(v)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <div className="controlos">
+        {r.inicio == null && (
+          <div className="linha">
+            <button className="botao" style={{ flex: 1, background: 'var(--aco)' }} onClick={guardar}>Registar sem cronómetro</button>
+            <button className="botao botao-principal" style={{ flex: 1 }} onClick={() => { prepararSom(); props.aoMudar({ ...r, inicio: Date.now(), pausaMs: 0 }); }}>Começar</button>
+          </div>
+        )}
+        {aCorrer && (
+          <div className="linha">
+            <button className="botao" style={{ flex: 1, background: 'var(--aco)' }} onClick={() => props.aoMudar(pausar(r, Date.now()))}>{r.pausadoEm != null ? 'Retomar' : 'Pausar'}</button>
+            <button className="botao botao-principal" style={{ flex: 1 }} onClick={() => props.aoMudar(terminar(r, Date.now()))}>Parar</button>
+          </div>
+        )}
+        {r.fim != null && (
+          <button className="botao botao-principal" onClick={guardar}>{r.cardioId ? 'Guardar alterações' : 'Guardar no Cardio'}</button>
         )}
       </div>
     </>

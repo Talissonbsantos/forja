@@ -1,6 +1,6 @@
 import type { Bloco, Exercicio, ExercicioNaSessao, Rotina, Serie, Sessao, SerieAlvo } from './db';
 import { novoId } from './db';
-import { blocosDaRotina, eCronometrado, passosDaSessao } from './circuitos';
+import { blocosDaRotina, passosDaSessao } from './circuitos';
 
 /** Cores de têmpera: só para RPE (ver regras de design). */
 export function corTempera(rpe?: number): { fundo: string; texto: string; nome: string } | null {
@@ -51,7 +51,7 @@ export function sessaoDeRotina(r: Rotina): Sessao {
     rotinaId: r.id,
     inicio: Date.now(),
     exercicios: r.blocos.flatMap((b) =>
-      eCronometrado(b) ? [] : b.exercicios.map((e) => ({ exercicioId: e.exercicioId, alvo: e.series, descansoSeg: e.descansoSeg, series: [] })),
+      b.formato !== 'series' ? [] : b.exercicios.map((e) => ({ exercicioId: e.exercicioId, alvo: e.series, descansoSeg: e.descansoSeg, series: [], parte: b.parte })),
     ),
     blocos: blocosDaRotina(r),
   };

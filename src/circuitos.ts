@@ -3,6 +3,8 @@ import type {
   BlocoCronometrado,
   BlocoNaSessao,
   DivisaoHyrox,
+  Parte,
+  PlanoBloco,
   Exercicio,
   FormatoBloco,
   FormatoCronometrado,
@@ -12,6 +14,7 @@ import type {
   Unidade,
 } from './db';
 import { novoId } from './db';
+import { fmtDistancia, fmtDuracao, modalidade } from './cardio';
 
 // Passo 3: Blocos cronometrados (Circuito, AMRAP, EMOM, For Time, Intervalos) e Hyrox.
 
@@ -21,7 +24,9 @@ export const NOMES_FORMATO: Record<FormatoBloco, string> = {
   amrap: 'AMRAP',
   emom: 'EMOM',
   fortime: 'For Time',
-  intervalos: 'Intervalos',
+  intervalos: 'Tabata / Intervalos',
+  lista: 'Mobilidade',
+  cardio: 'Cardio',
 };
 
 export const DESCRICAO_FORMATO: Record<FormatoCronometrado, string> = {
@@ -37,15 +42,30 @@ export const NOMES_UNIDADE: Record<Unidade, string> = { reps: 'reps', m: 'm', ca
 /** Segundos de contagem antes de o relógio arrancar. */
 export const PREPARACAO_SEG = 5;
 
-export const eCronometrado = (b: Bloco): b is BlocoCronometrado => b.formato !== 'series';
+const CRONOMETRADOS: FormatoBloco[] = ['circuito', 'amrap', 'emom', 'fortime', 'intervalos'];
+export const eCronometrado = (b: Bloco): b is BlocoCronometrado => CRONOMETRADOS.includes(b.formato);
 
 /** Ids dos Exercícios de um Bloco, de qualquer formato. */
-export const exerciciosDoBloco = (b: Bloco) => (eCronometrado(b) ? b.itens.map((i) => i.exercicioId) : b.exercicios.map((e) => e.exercicioId));
+export const exerciciosDoBloco = (b: Bloco): string[] =>
+  b.formato === 'series' ? b.exercicios.map((e) => e.exercicioId) : b.formato === 'cardio' ? [] : b.itens.map((i) => i.exercicioId);
+
+export const PARTES: { id: Parte; nome: string }[] = [
+  { id: 'aquecimento', nome: 'Aquecimento e mobilidade' },
+  { id: 'principal', nome: 'Parte principal' },
+  { id: 'final', nome: 'Final' },
+];
+export const parteDe = (b: { parte?: Parte }): Parte => b.parte ?? 'principal';
+const ORDEM_PARTE: Record<Parte, number> = { aquecimento: 0, principal: 1, final: 2 };
+
+/** Blocos pela ordem do dia: aquecimento, parte principal, final (mantendo a ordem dentro de cada parte). */
+export const ordenarPorParte = <T extends { parte?: Parte }>(blocos: T[]): T[] =>
+  blocos.map((b, i) => ({ b, i })).sort((x, y) => ORDEM_PARTE[parteDe(x.b)] - ORDEM_PARTE[parteDe(y.b)] || x.i - y.i).map((x) => x.b);
 
 /** Unidade natural de um Exercício num Bloco: metros para corrida e ergómetros, repetições no resto. */
 export function unidadePadrao(e: Pick<Exercicio, 'padrao' | 'equipamento'> | undefined): Unidade {
   if (e?.padrao === 'Cardio' && e.equipamento !== 'Corda') return 'm';
   if (e?.padrao === 'Transporte') return 'm';
+  if (e?.padrao === 'Mobilidade') return 's';
   return 'reps';
 }
 
@@ -82,8 +102,9 @@ export function lerTempo(texto: string): number | null {
 }
 
 export function fmtItem(item: ItemBloco, nome: string): string {
-  const qtd = item.unidade === 'reps' ? `${item.quantidade}` : `${item.quantidade} ${NOMES_UNIDADE[item.unidade]}`;
   const kg = item.kg ? ` (${String(item.kg).replace('.', ',')} kg)` : '';
+  if (!item.quantidade) return `${nome}${kg}`;
+  const qtd = item.unidade === 'reps' ? `${item.quantidade}` : `${item.quantidade} ${NOMES_UNIDADE[item.unidade]}`;
   return `${qtd} ${nome}${kg}`;
 }
 
@@ -113,7 +134,22 @@ const textoSeries = (b: BlocoCronometrado) =>
 /** Total de rondas previstas, contando todas as séries. */
 export const rondasPrevistas = (b: BlocoCronometrado) => b.rondas * nSeries(b);
 
-export const nomeDoBloco = (b: BlocoCronometrado) => b.nome?.trim() || (b.hyrox ? `Hyrox ${NOMES_DIVISAO[b.hyrox]}` : NOMES_FORMATO[b.formato]);
+export const nomeDoBloco = (b: PlanoBloco) => {
+  if (b.formato === 'cardio') return modalidade(b.tipo).nome;
+  if (b.formato === 'lista') return b.nome?.trim() || 'Mobilidade';
+  if (b.formato === 'intervalos' && !b.nome?.trim() && b.trabalhoSeg === 20 && b.descansoSeg === 10) return 'Tabata';
+  return b.nome?.trim() || (b.hyrox ? `Hyrox ${NOMES_DIVISAO[b.hyrox]}` : NOMES_FORMATO[b.formato]);
+};
+
+/** Resumo de qualquer Bloco com resultado próprio. */
+export function resumoPlano(b: PlanoBloco): string {
+  if (b.formato === 'lista') return b.itens.length === 1 ? '1 exercício' : `${b.itens.length} exercícios`;
+  if (b.formato === 'cardio') {
+    const partes = [b.duracaoSeg ? fmtDuracao(b.duracaoSeg) : '', b.distanciaM ? fmtDistancia(b.distanciaM, b.tipo) : ''].filter(Boolean);
+    return partes.length ? partes.join(', ') : 'Livre';
+  }
+  return resumoFormato(b);
+}
 
 // ── Relógio ──────────────────────────────────────────────────────────────
 
@@ -214,8 +250,9 @@ export function relogio(b: BlocoCronometrado, t: number | null): EstadoRelogio {
 /** Descanso entre rondas de um Circuito: segundos que faltam, ou 0 se não está a descansar. */
 export function descansoCircuito(r: BlocoNaSessao, t: number): number {
   const ultima = r.parciais?.at(-1);
+  if (r.plano.formato !== 'circuito') return 0;
   const d = (r.plano.descansoSeg ?? 0) * 1000;
-  if (r.plano.formato !== 'circuito' || ultima == null || !d || r.fim != null) return 0;
+  if ( ultima == null || !d || r.fim != null) return 0;
   return t - ultima < d ? Math.ceil((d - (t - ultima)) / 1000) : 0;
 }
 
@@ -236,8 +273,9 @@ export const totalTrocos = (b: BlocoCronometrado) => b.itens.length * Math.max(1
 /** Troço seguinte de um For Time: qual item de que ronda. */
 export function trocoAtual(r: BlocoNaSessao): { ronda: number; item: number } | null {
   const n = r.parciais?.length ?? 0;
-  if (!r.plano.itens.length || n >= totalTrocos(r.plano)) return null;
-  return { ronda: Math.floor(n / r.plano.itens.length) + 1, item: n % r.plano.itens.length };
+  const b = r.plano;
+  if (!eCronometrado(b) || !b.itens.length || n >= totalTrocos(b)) return null;
+  return { ronda: Math.floor(n / b.itens.length) + 1, item: n % b.itens.length };
 }
 
 export function comecar(r: BlocoNaSessao, agora: number): BlocoNaSessao {
@@ -253,6 +291,7 @@ export function pausar(r: BlocoNaSessao, agora: number): BlocoNaSessao {
 /** Fecha o Bloco: tempo final e, quando faltam, os valores por omissão de cada formato. */
 export function terminar(r: BlocoNaSessao, agora: number, porTempo = false): BlocoNaSessao {
   const b = r.plano;
+  if (!eCronometrado(b)) return { ...r, fim: r.pausadoEm ?? agora, pausadoEm: undefined };
   const total = duracaoPrevistaMs(b);
   const fim = porTempo && total != null && r.inicio != null ? r.inicio + (r.pausaMs ?? 0) + total : (r.pausadoEm ?? agora);
   const t = Math.max(0, decorrido({ ...r, pausadoEm: undefined, fim }, agora) ?? 0);
@@ -299,8 +338,8 @@ export interface Pontuacao {
 
 /** Resultado de um Bloco terminado em linguagem simples, como "5 rondas + 12 reps" ou "18:42". */
 export function pontuacao(r: BlocoNaSessao): Pontuacao | null {
-  if (r.fim == null) return null;
   const b = r.plano;
+  if (r.fim == null || !eCronometrado(b)) return null;
   const rondas = r.rondas ?? 0;
   const extra = r.repsExtra ?? 0;
   const mais = extra ? ` + ${extra} ${extra === 1 ? 'rep' : 'reps'}` : '';
@@ -344,6 +383,7 @@ export function historicoBlocos(sessoes: Sessao[]) {
     for (const r of s.blocos ?? []) {
       const p = pontuacao(r);
       if (!p) continue;
+      if (!eCronometrado(r.plano)) continue;
       const g = grupos.get(r.plano.id) ?? { plano: r.plano, resultados: [] };
       g.resultados.push({ data: s.inicio, sessaoId: s.id, pontuacao: p, rpe: r.rpe });
       grupos.set(r.plano.id, g);
@@ -374,8 +414,8 @@ export function blocosDaRotina(r: Rotina): BlocoNaSessao[] {
   let antes = 0;
   const blocos: BlocoNaSessao[] = [];
   for (const b of r.blocos) {
-    if (eCronometrado(b)) blocos.push({ plano: structuredClone(b), depoisDe: antes });
-    else antes += b.exercicios.length;
+    if (b.formato === 'series') antes += b.exercicios.length;
+    else blocos.push({ plano: structuredClone(b), depoisDe: antes });
   }
   return blocos;
 }
@@ -459,9 +499,11 @@ export function trocosDoResultado(r: BlocoNaSessao, anteriores: BlocoNaSessao[] 
       if (melhores[i] == null || t < melhores[i]) melhores[i] = t;
     });
   }
-  const n = r.plano.itens.length;
+  const b = r.plano;
+  if (!eCronometrado(b)) return [];
+  const n = b.itens.length;
   return tempos(r).map((seg, i) => {
-    const item = r.plano.itens[i % n];
+    const item = b.itens[i % n];
     return { exercicioId: item.exercicioId, corrida: item.exercicioId === 'corrida', seg, melhor: melhores[i] };
   });
 }

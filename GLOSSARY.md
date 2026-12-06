@@ -16,6 +16,18 @@ _Evitar_: Treino, template, ficha
 Parte de uma Rotina com um formato próprio: Séries, Circuito/Rounds, AMRAP, EMOM, For Time ou Intervalos.
 _Evitar_: Secção, parte
 
+**Parte**:
+Secção de uma Rotina pela ordem do dia: Aquecimento e mobilidade, Parte principal ou Final. Cada Bloco pertence a uma Parte.
+_Evitar_: Fase (reservado para Programas), secção
+
+**Bloco de mobilidade**:
+Lista de exercícios com tempo ou repetições, sem relógio, que se marcam como feitos (mobilidade, aquecimento articular, alongamentos).
+_Evitar_: Checklist
+
+**Bloco de cardio**:
+Atividade de cardio planeada dentro de uma Rotina; o que se faz fica também no registo de cardio.
+_Evitar_: Cardio solto (quando dentro da Rotina)
+
 **Bloco cronometrado**:
 Bloco com relógio (Circuito, AMRAP, EMOM, For Time ou Intervalos), feito de Exercícios com uma quantidade por ronda (repetições, metros, calorias ou segundos).
 _Evitar_: WOD, metcon (como termo da app)
