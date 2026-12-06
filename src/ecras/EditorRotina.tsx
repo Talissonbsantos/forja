@@ -227,7 +227,17 @@ function EditorBlocoCronometrado(props: {
         {f === 'fortime' && <CampoNumero rotulo="Limite (min, opcional)" valor={bloco.duracaoSeg} escala={60} aoMudar={(v) => mudar({ duracaoSeg: v || undefined })} />}
         {f === 'intervalos' && <CampoNumero rotulo="Trabalho (s)" valor={bloco.trabalhoSeg} aoMudar={(v) => mudar({ trabalhoSeg: Math.max(1, v ?? 20) })} />}
         {(f === 'intervalos' || f === 'circuito') && <CampoNumero rotulo={f === 'circuito' ? 'Descanso entre rondas (s)' : 'Descanso (s)'} valor={bloco.descansoSeg} aoMudar={(v) => mudar({ descansoSeg: v ?? 0 })} />}
+        {(f === 'intervalos' || f === 'emom') && <CampoNumero rotulo="Séries" valor={bloco.series ?? 1} aoMudar={(v) => mudar({ series: Math.max(1, v ?? 1) })} />}
+        {(f === 'intervalos' || f === 'emom') && (bloco.series ?? 1) > 1 && (
+          <CampoNumero rotulo="Descanso entre séries (s)" valor={bloco.descansoSeriesSeg} aoMudar={(v) => mudar({ descansoSeriesSeg: v ?? 0 })} />
+        )}
       </div>
+      {(f === 'intervalos' || f === 'emom') && (
+        <label className="linha" style={{ minHeight: 'var(--toque)', fontSize: '0.9375rem' }}>
+          <input type="checkbox" style={{ width: 24, height: 24, accentColor: 'var(--acao)' }} checked={!!bloco.alternar} onChange={(e) => mudar({ alternar: e.target.checked })} />
+          <span>Um exercício por ronda, pela ordem da lista. Repete um exercício na lista para o fazer em mais rondas.</span>
+        </label>
+      )}
 
       {bloco.itens.length > 0 && (
         <div className="grelha-item lima pequeno">

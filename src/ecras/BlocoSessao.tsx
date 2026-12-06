@@ -7,6 +7,8 @@ import {
   descansoCircuito,
   fmtItem,
   fmtTempo,
+  itemDaRonda,
+  nSeries,
   NOMES_UNIDADE,
   lerTempo,
   marcar,
@@ -88,8 +90,14 @@ export function BlocoSessao(props: {
   const nome = (id: string) => nomeDoExercicio(exercicios, id);
   const p = pontuacao(r);
   const trocos = b.formato === 'fortime' && r.parciais?.length ? trocosDoResultado(r, props.anteriores) : [];
+  const series = nSeries(b);
+  const prefixoSerie = series > 1 ? `Série ${estado.serie} de ${series}, ` : '';
+  // Exercício desta ronda (ou da próxima, durante o descanso) quando o Bloco alterna exercícios.
+  const proximaRonda = estado.fase === 'descanso' ? (estado.entreSeries ? 1 : estado.ronda + 1) : estado.ronda;
+  const iRonda = aCorrer && estado.fase !== 'fim' ? itemDaRonda(b, estado.fase === 'preparar' ? 1 : proximaRonda) : null;
+  const textoItem = iRonda != null ? `${estado.fase === 'trabalho' ? 'Agora' : 'A seguir'}: ${fmtItem(b.itens[iRonda], nome(b.itens[iRonda].exercicioId))}` : '';
   const ronda =
-    b.formato === 'emom' || b.formato === 'intervalos' ? `Ronda ${estado.ronda} de ${b.rondas}` :
+    b.formato === 'emom' || b.formato === 'intervalos' ? (estado.entreSeries ? `Descanso entre séries, a seguir série ${estado.serie + 1} de ${series}` : `${prefixoSerie}ronda ${estado.ronda} de ${b.rondas}`) :
     b.formato === 'amrap' ? `${r.rondas ?? 0} rondas feitas` :
     b.formato === 'circuito' ? `Ronda ${Math.min(b.rondas, (r.rondas ?? 0) + 1)} de ${b.rondas}` :
     troco && b.rondas > 1 ? `Ronda ${troco.ronda} de ${b.rondas}` : troco ? `Troço ${(r.parciais?.length ?? 0) + 1} de ${totalTrocos(b)}` : '';
@@ -108,7 +116,8 @@ export function BlocoSessao(props: {
           <div className={`relogio ${estado.fase === 'descanso' || descanso ? 'descanso-fase' : ''}`} role="timer" aria-live="off">
             <span className="fase">{pausado ? 'Em pausa' : descanso ? 'Descanso' : estado.fase === 'trabalho' && A_SUBIR[b.formato] ? A_SUBIR[b.formato] : NOMES_FASE[estado.fase]}</span>
             <span className="mostrador">{fmtTempo(descanso || estado.mostrador)}</span>
-            <span className="lima" style={{ fontWeight: 600 }}>{descanso ? `Ronda ${(r.rondas ?? 0) + 1} a seguir, total ${fmtTempo((t ?? 0) / 1000)}` : estado.fase === 'preparar' ? resumoFormato(b) : ronda}</span>
+            {textoItem && <span style={{ fontSize: '1.25rem', fontWeight: 700, textAlign: 'center' }}>{textoItem}</span>}
+            <span className="lima" style={{ fontWeight: 600, textAlign: 'center' }}>{descanso ? `Ronda ${(r.rondas ?? 0) + 1} a seguir, total ${fmtTempo((t ?? 0) / 1000)}` : estado.fase === 'preparar' ? resumoFormato(b) : ronda.charAt(0).toUpperCase() + ronda.slice(1)}</span>
           </div>
         )}
         {aCorrer && estado.fase !== 'preparar' && (estado.decrescente || b.duracaoSeg) && (
@@ -155,7 +164,7 @@ export function BlocoSessao(props: {
         ) : (
           <div className="itens-bloco">
             {b.itens.map((item, i) => {
-              const atual = aCorrer && troco?.item === i && b.formato === 'fortime';
+              const atual = (aCorrer && troco?.item === i && b.formato === 'fortime') || iRonda === i;
               const feitoNaRonda = b.formato === 'fortime' && troco && i < troco.item;
               const parcial = b.formato === 'fortime' && b.rondas === 1 ? r.parciais?.[i] : undefined;
               return (

@@ -2,14 +2,18 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+// Data do build, mostrada no Perfil para confirmar que a atualização chegou.
+const versao = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 
 // A app é servida em https://talissonbsantos.github.io/forja/
 export default defineConfig({
   base: '/forja/',
+  define: { __VERSAO__: JSON.stringify(versao) },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['apple-touch-icon.png', 'icon.svg'],
       manifest: {
         name: 'Forja',
@@ -30,6 +34,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        cleanupOutdatedCaches: true,
       },
     }),
   ],

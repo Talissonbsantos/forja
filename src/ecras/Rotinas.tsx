@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type DivisaoHyrox } from '../db';
 import { iniciarSessao } from '../acoes';
-import { eCronometrado, exerciciosDoBloco, NOMES_DIVISAO, nomeDoBloco, resumoFormato, rotinaHyrox } from '../circuitos';
+import { eCronometrado, NOMES_DIVISAO, nomeDoBloco, resumoFormato, rotinaHyrox } from '../circuitos';
 
 export function Rotinas(props: { aoEditar: (id: string) => void; aoAbrirSessao: () => void }) {
   const rotinas = useLiveQuery(() => db.rotinas.orderBy('nome').toArray());
@@ -22,7 +22,6 @@ export function Rotinas(props: { aoEditar: (id: string) => void; aoAbrirSessao: 
           <p className="lima">Ainda não tens Rotinas. Uma Rotina é o modelo de um dia de treino, com os exercícios e as Séries alvo.</p>
         )}
         {rotinas.map((r) => {
-          const lista = r.blocos.flatMap((b) => exerciciosDoBloco(b));
           const texto = r.blocos
             .map((b) => (eCronometrado(b) ? `${nomeDoBloco(b)} (${resumoFormato(b)})` : b.exercicios.map((e) => nomes.get(e.exercicioId) ?? '?').join(', ')))
             .filter(Boolean)
@@ -38,7 +37,7 @@ export function Rotinas(props: { aoEditar: (id: string) => void; aoAbrirSessao: 
                 <button
                   className="botao botao-principal"
                   style={{ flex: 2, minHeight: 'var(--toque)', fontSize: '1.0625rem' }}
-                  disabled={lista.length === 0}
+                  disabled={r.blocos.length === 0}
                   onClick={async () => {
                     await iniciarSessao(r);
                     props.aoAbrirSessao();
