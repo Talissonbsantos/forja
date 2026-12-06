@@ -41,9 +41,20 @@ const fmtEixo = (v: number) => (v >= 10000 ? `${fmtKg(Math.round(v / 100) / 10)}
  * Gráfico de uma série ao longo do tempo: linha de 2 px (ou barras), marcadores, grelha discreta e leitura ao tocar.
  * Uma só série, por isso sem legenda: o título da secção dá-lhe o nome.
  */
-export function Grafico(props: { pontos: Ponto[]; forma?: 'linha' | 'barras'; formatar?: (v: number) => string; descricao: string }) {
+export function Grafico(props: {
+  pontos: Ponto[];
+  forma?: 'linha' | 'barras';
+  formatar?: (v: number) => string;
+  /** Rótulos do eixo vertical; por omissão, números em kg/t. */
+  formatarEixo?: (v: number) => string;
+  /** Texto da data do ponto; por omissão, o dia. */
+  formatarData?: (t: number) => string;
+  descricao: string;
+}) {
   const { pontos, forma = 'linha' } = props;
   const formatar = props.formatar ?? ((v: number) => `${fmtKg(Math.round(v * 2) / 2)} kg`);
+  const eixo = props.formatarEixo ?? fmtEixo;
+  const dataLonga = props.formatarData ?? ((t: number) => fmtData(t, true));
   const [ref, largura] = useLargura<HTMLDivElement>();
   const [ativo, setAtivo] = useState<number | null>(null);
   const altura = 180;
@@ -80,7 +91,7 @@ export function Grafico(props: { pontos: Ponto[]; forma?: 'linha' | 'barras'; fo
     <div className="grafico" ref={ref}>
       <div className="linha entre" aria-live="polite">
         <span className="num" style={{ fontSize: '1.5rem', fontWeight: 800 }}>{formatar(p.valor)}</span>
-        <span className="lima pequeno">{fmtData(p.data, true)}</span>
+        <span className="lima pequeno">{dataLonga(p.data)}</span>
       </div>
       <svg
         width={largura}
@@ -95,7 +106,7 @@ export function Grafico(props: { pontos: Ponto[]; forma?: 'linha' | 'barras'; fo
         {ys.map((v) => (
           <g key={v}>
             <line x1={m.esq} x2={largura - m.dir} y1={y(v)} y2={y(v)} stroke="var(--aco-linha)" strokeWidth={1} />
-            <text x={m.esq - 6} y={y(v)} dy="0.32em" textAnchor="end" className="eixo">{fmtEixo(v)}</text>
+            <text x={m.esq - 6} y={y(v)} dy="0.32em" textAnchor="end" className="eixo">{eixo(v)}</text>
           </g>
         ))}
         {datas.map((i) => (
@@ -131,7 +142,7 @@ export function Grafico(props: { pontos: Ponto[]; forma?: 'linha' | 'barras'; fo
         <table>
           <tbody>
             {[...pontos].reverse().map((pt, i) => (
-              <tr key={i}><td className="lima">{fmtData(pt.data, true)}</td><td className="num">{formatar(pt.valor)}</td></tr>
+              <tr key={i}><td className="lima">{dataLonga(pt.data)}</td><td className="num">{formatar(pt.valor)}</td></tr>
             ))}
           </tbody>
         </table>
