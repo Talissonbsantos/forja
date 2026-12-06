@@ -187,6 +187,8 @@ export interface Sessao {
   id: string;
   nome: string;
   rotinaId?: string;
+  /** Dia do Programa a que esta Sessão corresponde (semana e dia contados a partir de 0). */
+  programa?: DiaDoPrograma;
   inicio: number;
   fim?: number;
   exercicios: ExercicioNaSessao[];
@@ -256,12 +258,93 @@ export interface Combate {
   notas?: string;
 }
 
+// ── Programas e periodização (passo 6) ───────────────────────────────────
+
+/** Objetivo de um Programa (ver GLOSSARY.md). */
+export type Objetivo = 'hipertrofia' | 'forca' | 'potencia' | 'powerbuilding' | 'hyrox';
+export type NivelTreino = 'iniciante' | 'intermedio' | 'avancado';
+/** Fase de uma semana do Programa. */
+export type Fase = 'base' | 'acumulacao' | 'intensificacao' | 'realizacao' | 'pico' | 'deload';
+
+/**
+ * Semana (microciclo) de um Programa. Os ajustes aplicam-se às Séries alvo das Rotinas ao começar a Sessão:
+ * cada Exercício fica com round(séries × fatorSeries) + seriesDelta Séries efetivas (mínimo 1),
+ * a gama de repetições desloca-se repsDelta e o RPE alvo muda rpeDelta (entre 5 e 10).
+ */
+export interface SemanaPrograma {
+  fase: Fase;
+  seriesDelta: number;
+  fatorSeries?: number;
+  repsDelta: number;
+  rpeDelta: number;
+}
+
+/** Sessão de um Programa: semana, dia de treino e turno (0 = 1.ª Sessão do dia, 1 = 2.ª, ex.: à noite). */
+export interface DiaDoPrograma {
+  id: string;
+  semana: number;
+  dia: number;
+  turno?: number;
+}
+
+/** Divisão do Programa: como os músculos se repartem pelos dias da semana. */
+export type Divisao = 'corpo-inteiro' | 'superior-inferior' | 'ppl' | 'por-musculo' | 'personalizada';
+
+/** Dia de treino do Programa: uma ou mais Sessões (ex.: força de manhã e luta à noite). */
+export interface DiaPrograma {
+  rotinas: string[];
+}
+
+/** Programa (mesociclo): Rotinas por ordem, repetidas em cada semana, com ajustes semana a semana. */
+export interface Programa {
+  id: string;
+  nome: string;
+  objetivo: Objetivo;
+  nivel: NivelTreino;
+  divisao: Divisao;
+  /** Dias de treino de cada semana, pela ordem em que se fazem. */
+  dias: DiaPrograma[];
+  semanas: SemanaPrograma[];
+  criadoEm: number;
+  /** Quando foi começado; só um Programa está ativo de cada vez. */
+  iniciadoEm?: number;
+  terminadoEm?: number;
+  /** Dias saltados (semana e dia), para o Programa avançar sem Sessão. */
+  saltados: { semana: number; dia: number; turno: number }[];
+  modeloId?: string;
+  notas?: string;
+}
+
+/** Época (macrociclo): vários Programas seguidos rumo a um objetivo e, se houver, a uma data. */
+export interface Epoca {
+  id: string;
+  nome: string;
+  objetivo?: string;
+  /** Data alvo (ex.: dia da prova), meia-noite local em ms. */
+  dataAlvo?: number;
+  /** Data de início planeada; sem ela conta-se para trás a partir da data alvo. */
+  inicio?: number;
+  programas: string[];
+  criadaEm: number;
+}
+
+/** Perfil do atleta: filtra os Programas-modelo. */
+export interface PerfilAtleta {
+  diasPorSemana: number;
+  minutosPorSessao: number;
+  /** Equipamento disponível; vazio = ginásio completo. */
+  equipamento: string[];
+}
+
 export interface Definicoes {
   id: 'definicoes';
   temporizador: boolean;
   descansoPadraoSeg: number;
   /** Salto mínimo de carga por equipamento, em kg. */
   saltos: Record<string, number>;
+  perfil?: PerfilAtleta;
+  /** Faixa de Séries efetivas semanais por músculo (Helms: ~10 a 20 para hipertrofia). */
+  gamaSemanal?: { min: number; max: number };
 }
 
 export const DEFINICOES_PADRAO: Definicoes = {
@@ -279,6 +362,8 @@ export class ForjaDB extends Dexie {
   cardio!: EntityTable<Cardio, 'id'>;
   combate!: EntityTable<Combate, 'id'>;
   drills!: EntityTable<Drill, 'id'>;
+  programas!: EntityTable<Programa, 'id'>;
+  epocas!: EntityTable<Epoca, 'id'>;
 
   constructor(nome = 'forja') {
     super(nome);
@@ -306,6 +391,8 @@ export class ForjaDB extends Dexie {
     this.version(5)
       .stores({ combate: 'id, data, modalidade', drills: 'id, nome, modalidade' })
       .upgrade((tx) => tx.table('drills').bulkAdd(DRILLS_BASE));
+    // Passo 6: Programas (mesociclos) e Épocas (macrociclos).
+    this.version(6).stores({ programas: 'id, criadoEm', epocas: 'id, criadaEm' });
     this.on('populate', (tx) => {
       tx.table('exercicios').bulkAdd(EXERCICIOS_BASE);
       tx.table('drills').bulkAdd(DRILLS_BASE);

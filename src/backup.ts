@@ -1,12 +1,12 @@
-import { db, type Cardio, type Combate, type Definicoes, type Drill, type Exercicio, type Rotina, type Sessao } from './db';
+import { db, type Cardio, type Combate, type Definicoes, type Drill, type Epoca, type Exercicio, type Programa, type Rotina, type Sessao } from './db';
 import { fmtDuracao, modalidade, ritmo } from './cardio';
 import { modalidadeCombate, nomeDoDrill, nomeTipo } from './combate';
 import { DRILLS_BASE } from './drills';
 
 export interface Copia {
   app: 'forja';
-  /** 2 acrescenta o cardio; 3 o combate e os Drills. As cópias antigas continuam a abrir. */
-  versao: 3;
+  /** 2 acrescenta o cardio; 3 o combate e os Drills; 4 os Programas e as Épocas. As cópias antigas continuam a abrir. */
+  versao: 4;
   exportadaEm: string;
   exercicios: Exercicio[];
   rotinas: Rotina[];
@@ -15,12 +15,14 @@ export interface Copia {
   cardio: Cardio[];
   combate: Combate[];
   drills: Drill[];
+  programas: Programa[];
+  epocas: Epoca[];
 }
 
 export async function criarCopia(base = db): Promise<Copia> {
   return {
     app: 'forja',
-    versao: 3,
+    versao: 4,
     exportadaEm: new Date().toISOString(),
     exercicios: await base.exercicios.toArray(),
     rotinas: await base.rotinas.toArray(),
@@ -29,27 +31,30 @@ export async function criarCopia(base = db): Promise<Copia> {
     cardio: await base.cardio.toArray(),
     combate: await base.combate.toArray(),
     drills: await base.drills.toArray(),
+    programas: await base.programas.toArray(),
+    epocas: await base.epocas.toArray(),
   };
 }
 
 export function validarCopia(dados: unknown): Copia {
   const c = dados as Omit<Partial<Copia>, 'versao'> & { versao?: number };
   if (!c || c.app !== 'forja') throw new Error('Este ficheiro não é uma cópia de segurança da Forja.');
-  if (c.versao !== 1 && c.versao !== 2 && c.versao !== 3) throw new Error(`Versão ${String(c.versao)} da cópia não suportada.`);
+  if (c.versao !== 1 && c.versao !== 2 && c.versao !== 3 && c.versao !== 4) throw new Error(`Versão ${String(c.versao)} da cópia não suportada.`);
   const chaves: (keyof Copia)[] = ['exercicios', 'rotinas', 'sessoes', 'definicoes'];
   if (c.versao >= 2) chaves.push('cardio');
   if (c.versao >= 3) chaves.push('combate', 'drills');
+  if (c.versao >= 4) chaves.push('programas', 'epocas');
   for (const k of chaves) {
     if (!Array.isArray(c[k])) throw new Error(`A cópia está incompleta: falta "${k}".`);
   }
   // Cópias anteriores aos Drills ficam com a biblioteca base, para não a perder ao importar.
-  return { ...c, versao: 3, cardio: c.cardio ?? [], combate: c.combate ?? [], drills: c.drills ?? DRILLS_BASE } as Copia;
+  return { ...c, versao: 4, cardio: c.cardio ?? [], combate: c.combate ?? [], drills: c.drills ?? DRILLS_BASE, programas: c.programas ?? [], epocas: c.epocas ?? [] } as Copia;
 }
 
 /** Substitui todos os dados pelos da cópia, numa só transação. */
 export async function restaurarCopia(c: Copia, base = db) {
-  await base.transaction('rw', [base.exercicios, base.rotinas, base.sessoes, base.definicoes, base.cardio, base.combate, base.drills], async () => {
-    await Promise.all([base.exercicios.clear(), base.rotinas.clear(), base.sessoes.clear(), base.definicoes.clear(), base.cardio.clear(), base.combate.clear(), base.drills.clear()]);
+  await base.transaction('rw', [base.exercicios, base.rotinas, base.sessoes, base.definicoes, base.cardio, base.combate, base.drills, base.programas, base.epocas], async () => {
+    await Promise.all([base.exercicios.clear(), base.rotinas.clear(), base.sessoes.clear(), base.definicoes.clear(), base.cardio.clear(), base.combate.clear(), base.drills.clear(), base.programas.clear(), base.epocas.clear()]);
     await base.exercicios.bulkAdd(c.exercicios);
     await base.rotinas.bulkAdd(c.rotinas);
     await base.sessoes.bulkAdd(c.sessoes);
@@ -57,6 +62,8 @@ export async function restaurarCopia(c: Copia, base = db) {
     await base.cardio.bulkAdd(c.cardio);
     await base.combate.bulkAdd(c.combate);
     await base.drills.bulkAdd(c.drills);
+    await base.programas.bulkAdd(c.programas);
+    await base.epocas.bulkAdd(c.epocas);
   });
 }
 

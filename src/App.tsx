@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { IconeCardio, IconeCombate, IconeHoje, IconePerfil, IconeProgresso, IconeRotinas } from './Icones';
 import { Hoje } from './ecras/Hoje';
-import { Rotinas } from './ecras/Rotinas';
+import { Planear } from './ecras/Planear';
 import { Progresso } from './ecras/Progresso';
 import { Perfil } from './ecras/Perfil';
 import { Cardio } from './ecras/Cardio';
@@ -12,11 +12,11 @@ import { EcraSessao } from './ecras/Sessao';
 import { EditorRotina } from './ecras/EditorRotina';
 import { ResumoSessao } from './ecras/ResumoSessao';
 
-type Separador = 'hoje' | 'rotinas' | 'cardio' | 'combate' | 'progresso' | 'perfil';
+type Separador = 'hoje' | 'programas' | 'cardio' | 'combate' | 'progresso' | 'perfil';
 
 const SEPARADORES: { id: Separador; nome: string; Icone: () => ReactElement }[] = [
   { id: 'hoje', nome: 'Hoje', Icone: IconeHoje },
-  { id: 'rotinas', nome: 'Rotinas', Icone: IconeRotinas },
+  { id: 'programas', nome: 'Programas', Icone: IconeRotinas },
   { id: 'cardio', nome: 'Cardio', Icone: IconeCardio },
   { id: 'combate', nome: 'Combate', Icone: IconeCombate },
   { id: 'progresso', nome: 'Progresso', Icone: IconeProgresso },
@@ -28,6 +28,7 @@ export function App() {
   const [sessaoMinimizada, setSessaoMinimizada] = useState(false);
   const [rotinaEmEdicao, setRotinaEmEdicao] = useState<string | null>(null);
   const [resumo, setResumo] = useState<string | null>(null);
+  const [programaAberto, setProgramaAberto] = useState<string | null>(null);
 
   const ativa = useLiveQuery(async () => (await db.sessoes.toArray()).find((s) => !s.fim) ?? null);
 
@@ -53,9 +54,17 @@ export function App() {
     <div style={{ minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
       <main style={{ flex: 1 }}>
         {separador === 'hoje' && (
-          <Hoje ativa={ativa ?? null} aoAbrirSessao={abrirSessao} aoEditarRotina={setRotinaEmEdicao} aoVerSessao={setResumo} />
+          <Hoje
+            ativa={ativa ?? null}
+            aoAbrirSessao={abrirSessao}
+            aoEditarRotina={setRotinaEmEdicao}
+            aoVerSessao={setResumo}
+            aoAbrirPrograma={(id) => { setProgramaAberto(id); setSeparador('programas'); }}
+          />
         )}
-        {separador === 'rotinas' && <Rotinas aoEditar={setRotinaEmEdicao} aoAbrirSessao={abrirSessao} />}
+        {separador === 'programas' && (
+          <Planear aoEditarRotina={setRotinaEmEdicao} aoAbrirSessao={abrirSessao} abrirPrograma={programaAberto} aoAbrirPrograma={setProgramaAberto} />
+        )}
         {separador === 'cardio' && <Cardio />}
         {separador === 'combate' && <Combate />}
         {separador === 'progresso' && <Progresso aoVerSessao={setResumo} />}
@@ -63,7 +72,7 @@ export function App() {
       </main>
       <nav className="barra-nav" aria-label="Navegação principal">
         {SEPARADORES.map(({ id, nome, Icone }) => (
-          <button key={id} aria-current={separador === id ? 'page' : undefined} onClick={() => setSeparador(id)}>
+          <button key={id} aria-current={separador === id ? 'page' : undefined} onClick={() => { if (id === 'programas' && separador === 'programas') setProgramaAberto(null); setSeparador(id); }}>
             <Icone />
             {nome}
           </button>

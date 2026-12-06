@@ -245,3 +245,20 @@ h1, h2, h3 { margin: 0; line-height: 1.1; }
 .fichas { display: flex; flex-wrap: wrap; gap: 6px; }
 .ficha { background: var(--aco-polido); border-radius: 10px; padding: 6px 10px; font-size: 0.875rem; font-weight: 600; }
 .placa .ficha { background: var(--aco); }
+
+/* Programas e periodização (passo 6). Fases em tons de grafite: as cores de têmpera ficam só para o RPE. */
+.faixa-semanas { display: flex; gap: 4px; flex-wrap: wrap; }
+.fase-semana {
+  flex: 1 0 22px; max-width: 44px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.fase-base { background: var(--aco-linha); color: var(--grafite); }
+.fase-acumulacao { background: color-mix(in srgb, var(--grafite) 35%, var(--aco-linha)); color: var(--grafite); }
+.fase-intensificacao { background: color-mix(in srgb, var(--grafite) 65%, var(--aco-linha)); color: var(--aco); }
+.fase-realizacao { background: var(--grafite); color: var(--aco); }
+.fase-pico { background: var(--grafite); color: var(--aco); box-shadow: inset 0 0 0 3px var(--aco-linha); }
+.fase-deload { background: none; border: 2px dashed var(--aco-linha); color: var(--lima); }
+.fase-semana.atual { outline: 3px solid var(--acao); outline-offset: 1px; }
+.legenda-fases .fase-semana { flex: none; display: inline-block; border-radius: 4px; }
+.linha-tempo { display: flex; flex-direction: column; gap: 10px; }
+button.placa.item { border: none; text-align: left; color: inherit; }

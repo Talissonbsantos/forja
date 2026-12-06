@@ -4,6 +4,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, DEFINICOES_PADRAO, type Definicoes } from '../db';
 import { cardioEmCsv, combateEmCsv, criarCopia, descarregar, restaurarCopia, seriesEmCsv, validarCopia, type Copia } from '../backup';
 import { fmtKg } from '../logica';
+import { EQUIPAMENTOS } from '../biblioteca';
+import { gamaDe } from '../progresso';
+
+const PERFIL_PADRAO = { diasPorSemana: 4, minutosPorSessao: 60, equipamento: [] as string[] };
 
 const CHAVE_ULTIMA = 'forja:ultima-copia';
 const lerUltima = () => {
@@ -22,6 +26,8 @@ export function Perfil() {
   const ficheiro = useRef<HTMLInputElement>(null);
 
   const mudar = (p: Partial<Definicoes>) => db.definicoes.put({ ...def, ...p });
+  const perfil = def.perfil ?? PERFIL_PADRAO;
+  const gama = gamaDe(def);
   const hoje = new Date().toISOString().slice(0, 10);
 
   const exportar = async (formato: 'json' | 'csv' | 'cardio' | 'combate') => {
@@ -69,7 +75,7 @@ export function Perfil() {
           {aRestaurar && (
             <div className="aviso pilha">
               <span>
-                Substituir todos os dados atuais pela cópia de {new Date(aRestaurar.exportadaEm).toLocaleString('pt-PT')}? Tem {aRestaurar.sessoes.length} Sessões, {aRestaurar.rotinas.length} Rotinas, {aRestaurar.cardio.length} atividades de cardio e {aRestaurar.combate.length} sessões de combate.
+                Substituir todos os dados atuais pela cópia de {new Date(aRestaurar.exportadaEm).toLocaleString('pt-PT')}? Tem {aRestaurar.sessoes.length} Sessões, {aRestaurar.rotinas.length} Rotinas, {aRestaurar.cardio.length} atividades de cardio e {aRestaurar.combate.length} sessões de combate e {aRestaurar.programas.length} Programas.
               </span>
               <div className="linha">
                 <button className="botao" style={{ flex: 1 }} onClick={() => setARestaurar(null)}>Cancelar</button>
@@ -87,6 +93,53 @@ export function Perfil() {
               </div>
             </div>
           )}
+        </section>
+
+        <section className="placa">
+          <h2 className="subtitulo">Atleta</h2>
+          <span className="lima pequeno">Serve para montar os Programas: dias de treino, tempo de cada Sessão e o equipamento que tens.</span>
+          <div className="grelha-campos">
+            <label className="campo">Dias por semana
+              <select value={perfil.diasPorSemana} onChange={(e) => mudar({ perfil: { ...perfil, diasPorSemana: Number(e.target.value) } })}>
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <label className="campo">Minutos por Sessão
+              <select value={perfil.minutosPorSessao} onChange={(e) => mudar({ perfil: { ...perfil, minutosPorSessao: Number(e.target.value) } })}>
+                {[30, 45, 60, 75, 90, 120].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+          </div>
+          <label className="linha entre" style={{ minHeight: 'var(--toque)' }}>
+            <span>Ginásio completo</span>
+            <input type="checkbox" checked={!perfil.equipamento.length} style={{ width: 28, height: 28 }}
+              onChange={(e) => mudar({ perfil: { ...perfil, equipamento: e.target.checked ? [] : EQUIPAMENTOS.filter((x) => x !== 'Nenhum') } })} />
+          </label>
+          {perfil.equipamento.length > 0 && (
+            <div className="fichas">
+              {EQUIPAMENTOS.filter((x) => x !== 'Nenhum' && x !== 'Peso corporal').map((eq) => {
+                const tem = perfil.equipamento.includes(eq);
+                return (
+                  <button key={eq} className="ficha" aria-pressed={tem} style={tem ? { background: 'var(--grafite)', color: 'var(--aco)', border: 'none' } : { border: 'none' }}
+                    onClick={() => {
+                      const lista = tem ? perfil.equipamento.filter((x) => x !== eq) : [...perfil.equipamento, eq];
+                      mudar({ perfil: { ...perfil, equipamento: lista.length ? lista : ['Peso corporal'] } });
+                    }}>
+                    {eq}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <span className="lima pequeno">Faixa de Séries efetivas por músculo por semana (Helms: cerca de 10 a 20 para hipertrofia).</span>
+          <div className="grelha-campos">
+            <label className="campo">Mínimo
+              <input inputMode="numeric" defaultValue={gama.min} onBlur={(e) => { const n = Number(e.target.value); if (n > 0 && n < gama.max) mudar({ gamaSemanal: { ...gama, min: n } }); }} />
+            </label>
+            <label className="campo">Máximo
+              <input inputMode="numeric" defaultValue={gama.max} onBlur={(e) => { const n = Number(e.target.value); if (n > gama.min) mudar({ gamaSemanal: { ...gama, max: n } }); }} />
+            </label>
+          </div>
         </section>
 
         <section className="placa">

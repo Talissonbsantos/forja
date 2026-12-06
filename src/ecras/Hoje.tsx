@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Rotina, type Sessao } from '../db';
-import { iniciarSessao } from '../acoes';
+import { comecarPrograma, iniciarSessao, iniciarSessaoDoPrograma } from '../acoes';
+import { inserirDeload, NOMES_FASE, programaAtivo, progressoPrograma, proximaSessao, sugerirDeload } from '../periodizacao';
 import { contarSeries, corTempera, duracao, fmtRpe, seriesEfetivas } from '../logica';
 import { inicioDaSemana } from '../progresso';
 import { blocoFeito, exerciciosDoBloco } from '../circuitos';
@@ -32,12 +33,35 @@ export function Hoje(props: {
   aoAbrirSessao: () => void;
   aoEditarRotina: (id: string) => void;
   aoVerSessao: (id: string) => void;
+  aoAbrirPrograma: (id: string) => void;
 }) {
   const rotinas = useLiveQuery(() => db.rotinas.toArray());
   const sessoes = useLiveQuery(() => db.sessoes.toArray());
   const cardio = useLiveQuery(() => db.cardio.toArray());
   const combate = useLiveQuery(() => db.combate.toArray());
-  if (!rotinas || !sessoes || !cardio || !combate) return null;
+  const programas = useLiveQuery(() => db.programas.toArray());
+  const epocas = useLiveQuery(() => db.epocas.toArray());
+  const exercicios = useLiveQuery(() => db.exercicios.toArray());
+  if (!rotinas || !sessoes || !cardio || !combate || !programas || !epocas || !exercicios) return null;
+
+  // Programa ativo: a próxima Sessão pela ordem do Programa.
+  const programa = programaAtivo(programas);
+  const pos = programa ? proximaSessao(programa, sessoes) : null;
+  const rotinaPrograma = programa && pos ? rotinas.find((r) => r.id === programa.dias[pos.dia].rotinas[pos.turno]) : undefined;
+  const deload = programa ? sugerirDeload(programa, rotinas, sessoes) : null;
+  const nomeEx = (id: string) => exercicios.find((e) => e.id === id)?.nome ?? id;
+  // Quando o Programa acaba, a Época propõe o seguinte.
+  const epoca = programa ? epocas.find((e) => e.programas.includes(programa.id)) : undefined;
+  const seguinte = epoca && programa
+    ? programas.find((p) => p.id === epoca.programas[epoca.programas.indexOf(programa.id) + 1] && !p.iniciadoEm)
+    : undefined;
+  const ultimoTerminado = !programa
+    ? programas.filter((p) => p.terminadoEm).sort((a, b) => b.terminadoEm! - a.terminadoEm!)[0]
+    : undefined;
+  const epocaUltimo = ultimoTerminado ? epocas.find((e) => e.programas.includes(ultimoTerminado.id)) : undefined;
+  const seguinteDoUltimo = epocaUltimo && ultimoTerminado
+    ? programas.find((p) => p.id === epocaUltimo.programas[epocaUltimo.programas.indexOf(ultimoTerminado.id) + 1] && !p.iniciadoEm)
+    : undefined;
 
   const terminadas = sessoes.filter((s) => s.fim).sort((a, b) => b.inicio - a.inicio);
   const sugerida = sugestao(rotinas, sessoes);
@@ -56,7 +80,7 @@ export function Hoje(props: {
         <div className="pilha" style={{ gap: 4 }}>
           <span className="lima" style={{ fontSize: '0.9375rem' }}>{dataTexto.charAt(0).toUpperCase() + dataTexto.slice(1)}</span>
           <h1 className="titulo-ecra">
-            {props.ativa ? 'Sessão em curso' : sugerida ? `Hoje toca ${sugerida.nome}` : 'Bem-vindo à Forja'}
+            {props.ativa ? 'Sessão em curso' : rotinaPrograma ? `Hoje toca ${rotinaPrograma.nome}` : programa && !pos ? 'Programa completo' : sugerida ? `Hoje toca ${sugerida.nome}` : 'Bem-vindo à Forja'}
           </h1>
         </div>
 
@@ -68,6 +92,44 @@ export function Hoje(props: {
             </div>
             <span className="lima">Registo: {resumoRegisto(props.ativa)}</span>
             <button className="botao botao-principal" onClick={props.aoAbrirSessao}>Continuar Sessão</button>
+          </div>
+        ) : programa && pos ? (
+          <div className="placa">
+            <button className="item" style={{ minHeight: 0, padding: 0, flexDirection: 'column', alignItems: 'flex-start', gap: 2 }} onClick={() => props.aoAbrirPrograma(programa.id)}>
+              <span className="lima pequeno">{programa.nome}</span>
+              <strong>Semana {pos.semana + 1} de {programa.semanas.length} · {NOMES_FASE[programa.semanas[pos.semana].fase]}</strong>
+              <span className="lima pequeno">
+                Dia {pos.dia + 1} de {programa.dias.length}{programa.dias[pos.dia].rotinas.length > 1 ? `, ${pos.turno + 1}.ª Sessão do dia` : ''} · {progressoPrograma(programa, sessoes).feitas} de {progressoPrograma(programa, sessoes).total} Sessões feitas
+              </span>
+            </button>
+            {programa.semanas[pos.semana].fase === 'deload' && <span className="pequeno">Semana de Deload: menos séries e RPE mais baixo, para recuperar.</span>}
+            <button className="botao botao-principal" disabled={!rotinaPrograma} onClick={async () => { if (await iniciarSessaoDoPrograma(programa, pos)) props.aoAbrirSessao(); }}>
+              Começar Sessão
+            </button>
+            <div className="linha">
+              <button className="botao" style={{ flex: 1 }} onClick={() => db.programas.update(programa.id, { saltados: [...programa.saltados, pos] })}>Saltar</button>
+              <button className="botao" style={{ flex: 1 }} onClick={() => comecar()}>Sessão livre</button>
+            </div>
+            {deload && (
+              <div className="aviso pilha">
+                <span>
+                  Sem progresso nas últimas 3 vezes em {deload.exercicios.slice(0, 3).map(nomeEx).join(', ')}{deload.exercicios.length > 3 ? ` e mais ${deload.exercicios.length - 3}` : ''}. Um Deload ajuda a recuperar e a voltar a progredir.
+                </span>
+                <button className="botao" onClick={() => db.programas.put(inserirDeload(programa, deload.semana))}>Fazer Deload na próxima semana</button>
+              </div>
+            )}
+          </div>
+        ) : programa && !pos ? (
+          <div className="placa">
+            <span>Fizeste todas as Sessões de {programa.nome}.</span>
+            <button className="botao botao-principal" onClick={() => db.programas.update(programa.id, { terminadoEm: Date.now() })}>Marcar como terminado</button>
+            {seguinte && <span className="lima pequeno">A seguir na Época {epoca!.nome}: {seguinte.nome}.</span>}
+          </div>
+        ) : seguinteDoUltimo ? (
+          <div className="placa">
+            <span>A seguir na Época {epocaUltimo!.nome}: <strong>{seguinteDoUltimo.nome}</strong>.</span>
+            <button className="botao botao-principal" onClick={async () => { await comecarPrograma(seguinteDoUltimo); }}>Começar {seguinteDoUltimo.nome}</button>
+            <button className="botao botao-texto" onClick={() => comecar()}>Começar Sessão livre</button>
           </div>
         ) : sugerida ? (
           <div className="placa">
