@@ -29,11 +29,52 @@ export interface ExercicioNaRotina {
 }
 
 /** Bloco de Séries. Com mais de um Exercício é um superset. */
-export interface Bloco {
+export interface BlocoSeries {
   id: string;
   formato: 'series';
   exercicios: ExercicioNaRotina[];
 }
+
+/** Formatos de Bloco com relógio (circuitos, CrossFit, Hyrox). */
+export type FormatoCronometrado = 'circuito' | 'amrap' | 'emom' | 'fortime' | 'intervalos';
+export type FormatoBloco = 'series' | FormatoCronometrado;
+
+/** Unidade da quantidade de um Exercício num Bloco cronometrado. */
+export type Unidade = 'reps' | 'm' | 'cal' | 's';
+
+/** Exercício dentro de um Bloco cronometrado, com a quantidade a fazer em cada ronda. */
+export interface ItemBloco {
+  exercicioId: string;
+  quantidade: number;
+  unidade: Unidade;
+  kg?: number;
+}
+
+/**
+ * Bloco com relógio. O significado dos campos depende do formato:
+ * - circuito: `rondas` com `descansoSeg` entre rondas; cronómetro a subir.
+ * - amrap: o máximo de rondas em `duracaoSeg`.
+ * - emom: `rondas` intervalos de `intervaloSeg` (60 s = a cada minuto).
+ * - fortime: `rondas` o mais depressa possível, com limite opcional `duracaoSeg`.
+ * - intervalos: `rondas` de `trabalhoSeg` seguidos de `descansoSeg` (ex.: Tabata 20/10 × 8).
+ */
+export interface BlocoCronometrado {
+  id: string;
+  formato: FormatoCronometrado;
+  nome?: string;
+  itens: ItemBloco[];
+  rondas: number;
+  duracaoSeg?: number;
+  intervaloSeg?: number;
+  trabalhoSeg?: number;
+  descansoSeg?: number;
+  /** Bloco de prova Hyrox: cada item é um troço (corrida ou estação) com tempo parcial. */
+  hyrox?: DivisaoHyrox;
+}
+
+export type DivisaoHyrox = 'open-m' | 'open-f' | 'pro-m' | 'pro-f';
+
+export type Bloco = BlocoSeries | BlocoCronometrado;
 
 export interface Rotina {
   id: string;
@@ -58,6 +99,31 @@ export interface ExercicioNaSessao {
   series: Serie[];
 }
 
+/** Resultado de um Bloco cronometrado numa Sessão. */
+export interface BlocoNaSessao {
+  /** Cópia do Bloco da Rotina (ou criado na Sessão), para o resultado não mudar se a Rotina mudar. */
+  plano: BlocoCronometrado;
+  /** Quantos Exercícios de Séries da Sessão vêm antes deste Bloco (ordem da Rotina). */
+  depoisDe: number;
+  /** Momento em que o relógio arrancou (já sem a contagem de preparação). */
+  inicio?: number;
+  pausadoEm?: number;
+  pausaMs?: number;
+  fim?: number;
+  /** Tempo final em segundos (circuito e For Time). */
+  tempoSeg?: number;
+  /** Rondas completas. */
+  rondas?: number;
+  /** Repetições feitas além das rondas completas (AMRAP, For Time fora de tempo). */
+  repsExtra?: number;
+  /** Tempos parciais em ms desde o início: um por troço feito (For Time) ou por ronda (circuito). */
+  parciais?: number[];
+  /** For Time: false se acabou o tempo limite antes de terminar. */
+  terminado?: boolean;
+  rpe?: number;
+  notas?: string;
+}
+
 export interface Sessao {
   id: string;
   nome: string;
@@ -65,6 +131,7 @@ export interface Sessao {
   inicio: number;
   fim?: number;
   exercicios: ExercicioNaSessao[];
+  blocos?: BlocoNaSessao[];
 }
 
 export interface Definicoes {
@@ -95,6 +162,12 @@ export class ForjaDB extends Dexie {
       rotinas: 'id, nome',
       sessoes: 'id, inicio, fim',
       definicoes: 'id',
+    });
+    // Passo 3: exercícios de cardio e Hyrox novos na biblioteca base.
+    this.version(2).upgrade(async (tx) => {
+      const tabela = tx.table('exercicios');
+      const existentes = new Set(await tabela.toCollection().primaryKeys());
+      await tabela.bulkAdd(EXERCICIOS_BASE.filter((e) => !existentes.has(e.id)));
     });
     this.on('populate', (tx) => {
       tx.table('exercicios').bulkAdd(EXERCICIOS_BASE);

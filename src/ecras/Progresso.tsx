@@ -4,6 +4,7 @@ import { db } from '../db';
 import { contarSeries, duracao, fmtKg, nomeDoExercicio, volumeSessao } from '../logica';
 import { fmtRecorde, GAMA_SEMANAL, historicoExercicio, inicioDaSemana, NOMES_RECORDE, recordesAtuais, seriesPorMusculo, type TipoRecorde } from '../progresso';
 import { Grafico } from './Grafico';
+import { fmtTempo, historicoBlocos, nomeDoBloco, resumoFormato } from '../circuitos';
 import { IconeSeguinte, IconeVoltar } from '../Icones';
 
 const METRICAS: { id: TipoRecorde; nome: string }[] = [
@@ -40,7 +41,8 @@ export function Progresso(props: { aoVerSessao: (id: string) => void }) {
   const nomeSemana = semanaAtras === 0 ? 'Esta semana' : semanaAtras === 1 ? 'Semana passada' :
     `${segunda.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })} a ${fimSemana.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}`;
 
-  const volumes = terminadas.slice(0, 16).reverse().map((s) => ({ data: s.inicio, valor: volumeSessao(s) }));
+  const blocos = historicoBlocos(terminadas);
+  const volumes = terminadas.filter((s) => contarSeries(s) > 0).slice(0, 16).reverse().map((s) => ({ data: s.inicio, valor: volumeSessao(s) }));
 
   return (
     <div className="ecra">
@@ -114,6 +116,34 @@ export function Progresso(props: { aoVerSessao: (id: string) => void }) {
           </section>
         )}
 
+        {blocos.length > 0 && (
+          <section className="placa">
+            <h2 className="subtitulo">Circuitos e Hyrox</h2>
+            {blocos.map((g) => {
+              const melhor = g.resultados.reduce((m, r) => (r.pontuacao.menorMelhor ? r.pontuacao.valor < m.pontuacao.valor : r.pontuacao.valor > m.pontuacao.valor) ? r : m);
+              const tempos = g.resultados
+                .filter((r) => r.pontuacao.menorMelhor && r.pontuacao.valor < 1e6)
+                .map((r) => ({ data: r.data, valor: r.pontuacao.valor }))
+                .reverse();
+              return (
+                <div key={g.plano.id} className="pilha" style={{ gap: 6 }}>
+                  <div className="linha entre">
+                    <strong>{nomeDoBloco(g.plano)}</strong>
+                    <span className="lima pequeno">{resumoFormato(g.plano)}</span>
+                  </div>
+                  <div className="pilha pequeno" style={{ gap: 2 }}>
+                    <span>Último: <strong className="num">{g.resultados[0].pontuacao.texto}</strong></span>
+                    <span>Melhor: <strong className="num">{melhor.pontuacao.texto}</strong></span>
+                  </div>
+                  {tempos.length >= 2 && (
+                    <Grafico pontos={tempos} forma="linha" formatar={(v) => fmtTempo(v)} descricao={`Tempo de ${nomeDoBloco(g.plano)} ao longo do tempo; mais baixo é melhor`} />
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        )}
+
         <h2 className="subtitulo">Histórico</h2>
         <div className="lista">
           {terminadas.map((s) => (
@@ -125,7 +155,7 @@ export function Progresso(props: { aoVerSessao: (id: string) => void }) {
                 </span>
               </div>
               <span className="num lima pequeno" style={{ textAlign: 'right' }}>
-                {contarSeries(s)} Séries<br />{fmtKg(Math.round(volumeSessao(s)))} kg
+                {(s.blocos?.length ?? 0) > 0 && !contarSeries(s) ? `${s.blocos!.length} ${s.blocos!.length === 1 ? 'Bloco' : 'Blocos'}` : <>{contarSeries(s)} Séries<br />{fmtKg(Math.round(volumeSessao(s)))} kg</>}
               </span>
             </button>
           ))}

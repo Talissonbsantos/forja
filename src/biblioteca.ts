@@ -14,6 +14,7 @@ const IS = 'Isolamento';
 const CO = 'Core';
 const TR = 'Transporte';
 const OL = 'Olímpico';
+const CA = 'Cardio';
 
 const LINHAS: Linha[] = [
   // Peito
@@ -182,6 +183,18 @@ const LINHAS: Linha[] = [
   ['Turkish get-up', 'Corpo inteiro', 'Kettlebell', CO],
   ['Burpee', 'Corpo inteiro', 'Peso corporal', AG],
   ['Wall ball', 'Corpo inteiro', 'Bola medicinal', AG],
+  // Cardio, circuitos e Hyrox
+  ['Corrida', 'Corpo inteiro', 'Nenhum', CA],
+  ['Remo no ergómetro', 'Corpo inteiro', 'Ergómetro', CA],
+  ['SkiErg', 'Corpo inteiro', 'Ergómetro', CA],
+  ['Bicicleta de ar', 'Corpo inteiro', 'Ergómetro', CA],
+  ['Saltos à corda', 'Corpo inteiro', 'Corda', CA],
+  ['Duplos à corda', 'Corpo inteiro', 'Corda', CA],
+  ['Burpee com salto em comprimento', 'Corpo inteiro', 'Peso corporal', AG],
+  ['Afundos com sandbag', 'Quadríceps', 'Sandbag', LU],
+  ['Pull-up kipping', 'Dorsais', 'Peso corporal', PV],
+  ['Toes to bar', 'Abdominais', 'Peso corporal', CO],
+  ['Box jump over', 'Quadríceps', 'Peso corporal', AG],
 ];
 
 export const slug = (s: string) =>

@@ -14,7 +14,7 @@ export default defineConfig({
       manifest: {
         name: 'Forja',
         short_name: 'Forja',
-        description: 'Registo de treinos de força, offline.',
+        description: 'Registo de treinos de força, circuitos e Hyrox, offline.',
         lang: 'pt-PT',
         start_url: '/forja/',
         scope: '/forja/',

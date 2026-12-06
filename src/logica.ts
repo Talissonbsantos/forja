@@ -1,5 +1,6 @@
-import type { Exercicio, ExercicioNaSessao, Rotina, Serie, Sessao, SerieAlvo } from './db';
+import type { Bloco, Exercicio, ExercicioNaSessao, Rotina, Serie, Sessao, SerieAlvo } from './db';
 import { novoId } from './db';
+import { blocosDaRotina, eCronometrado, passosDaSessao } from './circuitos';
 
 /** Cores de têmpera: só para RPE (ver regras de design). */
 export function corTempera(rpe?: number): { fundo: string; texto: string; nome: string } | null {
@@ -50,8 +51,9 @@ export function sessaoDeRotina(r: Rotina): Sessao {
     rotinaId: r.id,
     inicio: Date.now(),
     exercicios: r.blocos.flatMap((b) =>
-      b.exercicios.map((e) => ({ exercicioId: e.exercicioId, alvo: e.series, descansoSeg: e.descansoSeg, series: [] })),
+      eCronometrado(b) ? [] : b.exercicios.map((e) => ({ exercicioId: e.exercicioId, alvo: e.series, descansoSeg: e.descansoSeg, series: [] })),
     ),
+    blocos: blocosDaRotina(r),
   };
 }
 
@@ -59,26 +61,28 @@ export function sessaoLivre(): Sessao {
   return { id: novoId(), nome: 'Sessão livre', inicio: Date.now(), exercicios: [] };
 }
 
-/** Transforma uma Sessão (por exemplo livre) numa Rotina: uma Série alvo por Série feita, cada Exercício no seu Bloco. */
+/**
+ * Transforma uma Sessão (por exemplo livre) numa Rotina: uma Série alvo por Série feita, cada Exercício no seu Bloco;
+ * os Blocos cronometrados passam tal como foram planeados.
+ */
 export function rotinaDeSessao(s: Sessao, nome: string): Rotina {
-  return {
-    id: novoId(),
-    nome,
-    criadaEm: Date.now(),
-    blocos: s.exercicios
-      .filter((e) => e.series.length > 0)
-      .map((e) => ({
-        id: novoId(),
-        formato: 'series' as const,
-        exercicios: [
-          {
-            exercicioId: e.exercicioId,
-            descansoSeg: e.descansoSeg,
-            series: e.series.map((x) => ({ tipo: x.tipo, repsMin: x.reps, repsMax: x.reps, rpeAlvo: x.rpe })),
-          },
-        ],
-      })),
-  };
+  const blocos: Bloco[] = passosDaSessao(s).flatMap((p): Bloco[] => {
+    if (p.tipo === 'bloco') return [{ ...structuredClone(s.blocos![p.i].plano), id: novoId() }];
+    const e = s.exercicios[p.i];
+    if (!e.series.length) return [];
+    return [{
+      id: novoId(),
+      formato: 'series',
+      exercicios: [
+        {
+          exercicioId: e.exercicioId,
+          descansoSeg: e.descansoSeg,
+          series: e.series.map((x) => ({ tipo: x.tipo, repsMin: x.reps, repsMax: x.reps, rpeAlvo: x.rpe })),
+        },
+      ],
+    }];
+  });
+  return { id: novoId(), nome, criadaEm: Date.now(), blocos };
 }
 
 /** Volume da Sessão em kg (Séries efetivas). */
