@@ -159,7 +159,7 @@ describe('cópia de segurança e CSV do combate', () => {
     await base.combate.add(c({ id: 'k', drills: ['boxe-jab'] }));
     await base.drills.add({ id: 'p-1', nome: 'Meu drill', modalidade: 'boxe', categoria: 'Os meus drills', personalizado: true });
     const copia = await criarCopia(base);
-    expect(copia.versao).toBe(3);
+    expect(copia.versao).toBe(4);
 
     const outra = new ForjaDB(`teste-combate-${Math.random()}`);
     await outra.combate.add(c({ id: 'velho' }));

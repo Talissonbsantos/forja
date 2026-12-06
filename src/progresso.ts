@@ -131,6 +131,9 @@ export function seriesPorMusculo(sessoes: Sessao[], exercicios: Exercicio[], ini
 /** Gama de Séries efetivas semanais por músculo recomendada para hipertrofia (Helms: ~10 a 20). */
 export const GAMA_SEMANAL = { min: 10, max: 20 };
 
+/** Faixa semanal escolhida no Perfil, ou a padrão. */
+export const gamaDe = (def?: { gamaSemanal?: { min: number; max: number } }) => def?.gamaSemanal ?? GAMA_SEMANAL;
+
 // ---------- Sugestão de progressão ----------
 
 export interface Sugestao {

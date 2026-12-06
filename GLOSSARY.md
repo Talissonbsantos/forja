@@ -5,8 +5,36 @@ App pessoal para planear, registar e acompanhar treinos de força, circuitos, ca
 ## Planeamento
 
 **Programa**:
-Plano de várias semanas orientado a um objetivo (ex.: 8 semanas de hipertrofia), composto por Rotinas.
-_Evitar_: Plano, plano de treino, ciclo
+Plano de várias semanas (mesociclo) orientado a um Objetivo, com os Dias de treino de cada semana e os ajustes de cada Semana do Programa; avança pela ordem das Sessões feitas, não pelo calendário.
+_Evitar_: Plano, plano de treino, ciclo, mesociclo (como termo da app)
+
+**Época**:
+Vários Programas seguidos rumo a um objetivo e, se houver, a uma data alvo (macrociclo), ex.: Hipertrofia → Força → Pico, ou preparação de uma prova Hyrox.
+_Evitar_: Temporada, macrociclo (como termo da app)
+
+**Semana do Programa**:
+Cada semana (microciclo) de um Programa, com uma Fase e ajustes às Séries alvo das Rotinas: séries a mais ou a menos por exercício, deslocamento das repetições e do RPE alvo.
+_Evitar_: Microciclo (como termo da app)
+
+**Fase**:
+O papel de uma Semana do Programa: Base, Acumulação, Intensificação, Realização, Pico ou Deload.
+_Evitar_: Parte (reservado para Rotinas), bloco
+
+**Dia de treino**:
+Dia de um Programa com uma ou mais Sessões pela ordem do dia (ex.: força de manhã e Muay Thai à noite).
+_Evitar_: Treino
+
+**Divisão**:
+Como os músculos se repartem pelos Dias de treino: Corpo inteiro, Superior / Inferior, Push / Pull / Legs, Por grupo muscular ou Personalizada.
+_Evitar_: Split
+
+**Pico**:
+Semana final de taper antes de um teste de máximos ou de uma prova: metade das séries, menos repetições e carga alta.
+_Evitar_: Taper, peaking (como termo da app)
+
+**Perfil do atleta**:
+Dias de treino por semana, minutos por Sessão e equipamento disponível, usados para montar os Programas.
+_Evitar_: Conta
 
 **Rotina**:
 Modelo de um dia de treino, com os exercícios, blocos e séries alvo (ex.: "Push A").
@@ -41,7 +69,7 @@ Uma passagem completa por todos os Exercícios de um Bloco cronometrado.
 _Evitar_: Round, volta
 
 **Objetivo**:
-Finalidade de um Programa de força: Hipertrofia, Força, Potência ou Powerbuilding.
+Finalidade de um Programa: Hipertrofia, Força, Potência, Powerbuilding ou Hyrox (híbrido: força mais corrida e circuitos).
 _Evitar_: Meta, foco
 
 **Nível de treino**:
@@ -49,7 +77,7 @@ Iniciante, Intermédio ou Avançado; determina o ritmo de progressão do Program
 _Evitar_: Experiência, grau
 
 **Fase de acumulação**:
-Período de um Programa com volume elevado que prepara uma fase mais intensa.
+Fase de um Programa com volume elevado (mais séries e repetições, RPE mais baixo) que prepara uma fase mais intensa.
 _Evitar_: Volume (como objetivo)
 
 **Deload**:

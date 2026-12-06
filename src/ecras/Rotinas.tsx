@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type DivisaoHyrox } from '../db';
 import { iniciarSessao } from '../acoes';
 import { NOMES_DIVISAO, nomeDoBloco, resumoPlano, rotinaHyrox } from '../circuitos';
 
-export function Rotinas(props: { aoEditar: (id: string) => void; aoAbrirSessao: () => void }) {
+export function Rotinas(props: { aoEditar: (id: string) => void; aoAbrirSessao: () => void; topo?: ReactNode }) {
   const rotinas = useLiveQuery(() => db.rotinas.orderBy('nome').toArray());
   const exercicios = useLiveQuery(() => db.exercicios.toArray());
   const [hyrox, setHyrox] = useState<DivisaoHyrox | null>(null);
@@ -14,6 +14,7 @@ export function Rotinas(props: { aoEditar: (id: string) => void; aoAbrirSessao: 
   return (
     <div className="ecra">
       <div className="ecra-corpo">
+        {props.topo}
         <div className="linha entre">
           <h1 className="titulo-ecra">Rotinas</h1>
           <button className="botao" onClick={() => props.aoEditar('nova')}>Criar Rotina</button>

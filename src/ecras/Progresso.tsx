@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { contarSeries, duracao, fmtKg, nomeDoExercicio, volumeSessao } from '../logica';
-import { fmtRecorde, GAMA_SEMANAL, historicoExercicio, inicioDaSemana, NOMES_RECORDE, recordesAtuais, seriesPorMusculo, type TipoRecorde } from '../progresso';
+import { fmtRecorde, gamaDe, historicoExercicio, inicioDaSemana, NOMES_RECORDE, recordesAtuais, seriesPorMusculo, type TipoRecorde } from '../progresso';
 import { Grafico } from './Grafico';
+import { BarrasMusculo } from './BarrasMusculo';
 import { fmtTempo, historicoBlocos, nomeDoBloco, resumoFormato } from '../circuitos';
 import { IconeSeguinte, IconeVoltar } from '../Icones';
 
@@ -18,6 +19,7 @@ const fmtVolume = (v: number) => `${fmtKg(Math.round(v))} kg`;
 export function Progresso(props: { aoVerSessao: (id: string) => void }) {
   const sessoes = useLiveQuery(() => db.sessoes.orderBy('inicio').reverse().toArray());
   const exercicios = useLiveQuery(() => db.exercicios.toArray());
+  const GAMA_SEMANAL = gamaDe(useLiveQuery(() => db.definicoes.get('definicoes')));
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [metrica, setMetrica] = useState<TipoRecorde>('e1rm');
   const [semanaAtras, setSemanaAtras] = useState(0);
@@ -36,7 +38,6 @@ export function Progresso(props: { aoVerSessao: (id: string) => void }) {
   const segunda = inicioDaSemana();
   segunda.setDate(segunda.getDate() - 7 * semanaAtras);
   const porMusculo = seriesPorMusculo(terminadas, exercicios, segunda);
-  const maxBarra = Math.max(GAMA_SEMANAL.max + 4, ...porMusculo.map((m) => m.series));
   const fimSemana = new Date(segunda.getTime() + 6 * 86400_000);
   const nomeSemana = semanaAtras === 0 ? 'Esta semana' : semanaAtras === 1 ? 'Semana passada' :
     `${segunda.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })} a ${fimSemana.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}`;
@@ -92,20 +93,9 @@ export function Progresso(props: { aoVerSessao: (id: string) => void }) {
                 <button className="botao botao-icone" aria-label="Semana seguinte" disabled={semanaAtras === 0} onClick={() => setSemanaAtras(semanaAtras - 1)}><IconeSeguinte /></button>
               </div>
             </div>
-            <span className="lima pequeno">{nomeSemana}. Séries efetivas; a faixa marca {GAMA_SEMANAL.min} a {GAMA_SEMANAL.max} por semana, a gama habitual para hipertrofia.</span>
+            <span className="lima pequeno">{nomeSemana}. Séries efetivas; a faixa marca {GAMA_SEMANAL.min} a {GAMA_SEMANAL.max} por semana (muda-a no Perfil; Helms recomenda cerca de 10 a 20 para hipertrofia).</span>
             {porMusculo.length === 0 && <p className="lima pequeno">Sem Sessões nesta semana.</p>}
-            <div className="musculos">
-              {porMusculo.map((m) => (
-                <div key={m.musculo} className="musculo">
-                  <span>{m.musculo}</span>
-                  <div className="barra-musculo" aria-hidden="true">
-                    <div className="faixa" style={{ left: `${(GAMA_SEMANAL.min / maxBarra) * 100}%`, width: `${((GAMA_SEMANAL.max - GAMA_SEMANAL.min) / maxBarra) * 100}%` }} />
-                    <div className="enchimento" style={{ width: `${(m.series / maxBarra) * 100}%` }} />
-                  </div>
-                  <span className="num" style={{ textAlign: 'right', fontWeight: 700 }}>{m.series}</span>
-                </div>
-              ))}
-            </div>
+            <BarrasMusculo valores={porMusculo} gama={GAMA_SEMANAL} />
           </section>
         )}
 

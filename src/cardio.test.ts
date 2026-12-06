@@ -115,7 +115,7 @@ describe('cópia de segurança e CSV', () => {
     const base = new ForjaDB(`teste-cardio-${Math.random()}`);
     await base.cardio.add(c({ id: 'k', distanciaM: 5000, notas: 'Parque, "fácil"' }));
     const copia = await criarCopia(base);
-    expect(copia.versao).toBe(3);
+    expect(copia.versao).toBe(4);
     expect(copia.cardio).toHaveLength(1);
 
     const outra = new ForjaDB(`teste-cardio-${Math.random()}`);
