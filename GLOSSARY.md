@@ -54,6 +54,14 @@ _Evitar_: Série de trabalho, hard set
 Carga máxima para uma repetição, calculada a partir de uma Série com 10 repetições ou menos.
 _Evitar_: Máximo, e1RM
 
+**Recorde**:
+Melhor marca de um Exercício numa Sessão, em carga máxima, 1RM estimada ou volume (kg × reps das Séries efetivas).
+_Evitar_: PR, máximo
+
+**Sugestão de progressão**:
+Carga e repetições que a app propõe para a próxima Série, comparando o feito com a Série alvo e o RPE alvo; só conta depois de o atleta a aplicar.
+_Evitar_: Auto-progressão
+
 ## Biblioteca
 
 **Exercício**:
