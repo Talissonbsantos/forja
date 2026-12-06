@@ -15,6 +15,7 @@ import type {
 } from './db';
 import { novoId } from './db';
 import { fmtDistancia, fmtDuracao, modalidade } from './cardio';
+import { fmtRondas, tituloCombate } from './combate';
 
 // Passo 3: Blocos cronometrados (Circuito, AMRAP, EMOM, For Time, Intervalos) e Hyrox.
 
@@ -27,6 +28,7 @@ export const NOMES_FORMATO: Record<FormatoBloco, string> = {
   intervalos: 'Tabata / Intervalos',
   lista: 'Mobilidade',
   cardio: 'Cardio',
+  combate: 'Artes marciais',
 };
 
 export const DESCRICAO_FORMATO: Record<FormatoCronometrado, string> = {
@@ -47,7 +49,7 @@ export const eCronometrado = (b: Bloco): b is BlocoCronometrado => CRONOMETRADOS
 
 /** Ids dos Exercícios de um Bloco, de qualquer formato. */
 export const exerciciosDoBloco = (b: Bloco): string[] =>
-  b.formato === 'series' ? b.exercicios.map((e) => e.exercicioId) : b.formato === 'cardio' ? [] : b.itens.map((i) => i.exercicioId);
+  b.formato === 'series' ? b.exercicios.map((e) => e.exercicioId) : b.formato === 'cardio' || b.formato === 'combate' ? [] : b.itens.map((i) => i.exercicioId);
 
 export const PARTES: { id: Parte; nome: string }[] = [
   { id: 'aquecimento', nome: 'Aquecimento e mobilidade' },
@@ -136,6 +138,7 @@ export const rondasPrevistas = (b: BlocoCronometrado) => b.rondas * nSeries(b);
 
 export const nomeDoBloco = (b: PlanoBloco) => {
   if (b.formato === 'cardio') return modalidade(b.tipo).nome;
+  if (b.formato === 'combate') return tituloCombate(b);
   if (b.formato === 'lista') return b.nome?.trim() || 'Mobilidade';
   if (b.formato === 'intervalos' && !b.nome?.trim() && b.trabalhoSeg === 20 && b.descansoSeg === 10) return 'Tabata';
   return b.nome?.trim() || (b.hyrox ? `Hyrox ${NOMES_DIVISAO[b.hyrox]}` : NOMES_FORMATO[b.formato]);
@@ -144,6 +147,7 @@ export const nomeDoBloco = (b: PlanoBloco) => {
 /** Resumo de qualquer Bloco com resultado próprio. */
 export function resumoPlano(b: PlanoBloco): string {
   if (b.formato === 'lista') return b.itens.length === 1 ? '1 exercício' : `${b.itens.length} exercícios`;
+  if (b.formato === 'combate') return fmtRondas(b);
   if (b.formato === 'cardio') {
     const partes = [b.duracaoSeg ? fmtDuracao(b.duracaoSeg) : '', b.distanciaM ? fmtDistancia(b.distanciaM, b.tipo) : ''].filter(Boolean);
     return partes.length ? partes.join(', ') : 'Livre';

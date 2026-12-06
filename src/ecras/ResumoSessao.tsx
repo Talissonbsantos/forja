@@ -61,6 +61,7 @@ export function ResumoSessao(props: { sessaoId: string; aoFechar: () => void }) 
                 <div className="linha entre" style={{ flexWrap: 'wrap', gap: 6 }}>
                   <span className="num" style={{ fontSize: '1.5rem', fontWeight: 800 }}>{
                     r.plano.formato === 'cardio' ? (r.duracaoSeg ? `${fmtTempo(r.duracaoSeg)}${r.distanciaM ? `, ${fmtDistancia(r.distanciaM, r.plano.tipo)}` : ''}` : 'Por registar') :
+                    r.plano.formato === 'combate' ? (r.fim != null ? `${r.rondas ?? 0} ${r.rondas === 1 ? 'ronda' : 'rondas'}, ${fmtTempo(r.duracaoSeg ?? 0)}` : 'Por registar') :
                     r.plano.formato === 'lista' ? `${(r.feitos ?? []).filter(Boolean).length} de ${r.plano.itens.length} feitos` :
                     p?.texto ?? 'Por terminar'}</span>
                   {r.rpe != null && cor && <span style={{ background: cor.fundo, color: cor.texto, borderRadius: 8, padding: '2px 10px', fontWeight: 800 }}>RPE {fmtRpe(r.rpe)}</span>}
@@ -83,7 +84,7 @@ export function ResumoSessao(props: { sessaoId: string; aoFechar: () => void }) 
                     </tbody>
                   </table>
                 ) : (
-                  r.plano.formato !== 'cardio' && r.plano.itens.filter((it) => it.exercicioId).map((it, j) => <span key={j} className="pequeno">{fmtItem(it, nomeDoExercicio(exercicios, it.exercicioId))}</span>)
+                  'itens' in r.plano && r.plano.itens.filter((it) => it.exercicioId).map((it, j) => <span key={j} className="pequeno">{fmtItem(it, nomeDoExercicio(exercicios, it.exercicioId))}</span>)
                 )}
                 {r.notas && <span className="lima pequeno">{r.notas}</span>}
               </div>

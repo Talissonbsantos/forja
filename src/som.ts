@@ -24,9 +24,10 @@ function tom(freq: number, inicio: number, dur: number) {
   o.stop(audio.currentTime + inicio + dur);
 }
 
-/** curto: contagem 3-2-1; longo: muda a fase ou a ronda; fim: acabou o Bloco ou o descanso. */
-export function bip(tipo: 'curto' | 'longo' | 'fim') {
+/** curto: contagem 3-2-1; longo: muda a fase ou a ronda; fim: acabou o Bloco ou o descanso; aviso: faltam 10 s da ronda. */
+export function bip(tipo: 'curto' | 'longo' | 'fim' | 'aviso') {
   if (tipo === 'curto') tom(660, 0, 0.12);
+  else if (tipo === 'aviso') [0, 0.15, 0.3].forEach((t) => tom(1320, t, 0.06));
   else if (tipo === 'longo') tom(880, 0, 0.5);
   else [0, 0.25, 0.5].forEach((t) => tom(880, t, 0.2));
 }

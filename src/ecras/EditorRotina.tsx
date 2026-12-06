@@ -5,6 +5,9 @@ import {
   novoId,
   type Bloco,
   type BlocoCardio,
+  type BlocoCombate,
+  type ModalidadeCombate,
+  type TipoCombate,
   type BlocoCronometrado,
   type BlocoLista,
   type BlocoSeries,
@@ -18,9 +21,11 @@ import {
   type Unidade,
 } from '../db';
 import { nomeDoExercicio } from '../logica';
-import { NOMES_UNIDADE, novoBloco, ordenarPorParte, parteDe, PARTES, resumoFormato, unidadePadrao } from '../circuitos';
+import { eCronometrado, NOMES_UNIDADE, novoBloco, ordenarPorParte, parteDe, PARTES, resumoFormato, unidadePadrao } from '../circuitos';
 import { distanciaParaCampo, lerDistancia, MODALIDADES, modalidade } from '../cardio';
 import { EscolherExercicio } from './EscolherExercicio';
+import { EscolherDrill } from './EscolherDrill';
+import { fmtRondas, MODALIDADES_COMBATE, modalidadeCombate, nomeDoDrill, tiposDe, tipoValido, tituloCombate } from '../combate';
 import { IconeBaixo, IconeCima, IconeFechar, IconeLixo, IconeMais } from '../Icones';
 
 export const NOMES_TIPO: Record<TipoSerie, string> = { aquecimento: 'Aquecimento', normal: 'Normal', drop: 'Drop set', falha: 'Até à falha' };
@@ -29,7 +34,7 @@ const SERIE_PADRAO: SerieAlvo = { tipo: 'normal', repsMin: 8, repsMax: 12, rpeAl
 const numero = (v: string) => (v === '' ? undefined : Number(v.replace(',', '.')));
 
 /** O que se pode juntar a uma parte do dia, pela ordem mais útil em cada parte. */
-type Opcao = 'series' | 'tabata' | 'emom' | 'amrap' | 'fortime' | 'circuito' | 'cardio' | 'lista';
+type Opcao = 'series' | 'tabata' | 'emom' | 'amrap' | 'fortime' | 'circuito' | 'cardio' | 'combate' | 'lista';
 const OPCOES: Record<Opcao, { nome: string; descricao: string }> = {
   series: { nome: 'Exercício com séries', descricao: 'Musculação: séries, reps e RPE alvo.' },
   tabata: { nome: 'Tabata / Intervalos', descricao: 'Trabalho e descanso fixos (Tabata 8 × 20 s / 10 s). Escolhes o exercício de cada ronda.' },
@@ -38,12 +43,13 @@ const OPCOES: Record<Opcao, { nome: string; descricao: string }> = {
   fortime: { nome: 'For Time', descricao: 'Tudo o mais depressa possível, com tempo limite opcional.' },
   circuito: { nome: 'Circuito', descricao: 'Rondas seguidas, com descanso entre rondas.' },
   cardio: { nome: 'Cardio', descricao: 'Corrida, bicicleta, remo… Fica também no registo de cardio.' },
+  combate: { nome: 'Artes marciais', descricao: 'Rondas de Muay Thai, BJJ ou boxe com temporizador. Fica também no registo de combate.' },
   lista: { nome: 'Mobilidade', descricao: 'Lista de exercícios com tempo ou reps, para ir marcando.' },
 };
 const ORDEM_OPCOES: Record<Parte, Opcao[]> = {
-  aquecimento: ['lista', 'cardio', 'series', 'tabata', 'emom', 'circuito'],
-  principal: ['series', 'tabata', 'emom', 'amrap', 'fortime', 'circuito', 'cardio', 'lista'],
-  final: ['cardio', 'lista', 'tabata', 'emom', 'amrap', 'fortime', 'circuito', 'series'],
+  aquecimento: ['lista', 'cardio', 'combate', 'series', 'tabata', 'emom', 'circuito'],
+  principal: ['series', 'combate', 'tabata', 'emom', 'amrap', 'fortime', 'circuito', 'cardio', 'lista'],
+  final: ['cardio', 'lista', 'combate', 'tabata', 'emom', 'amrap', 'fortime', 'circuito', 'series'],
 };
 
 function novoDaOpcao(o: Opcao, parte: Parte): Bloco {
@@ -57,6 +63,10 @@ function novoDaOpcao(o: Opcao, parte: Parte): Bloco {
       return { ...novoBloco(o), parte };
     case 'cardio':
       return { id: novoId(), formato: 'cardio', parte, tipo: 'corrida', duracaoSeg: 20 * 60 };
+    case 'combate': {
+      const m = modalidadeCombate('muaythai');
+      return { id: novoId(), formato: 'combate', parte, modalidade: m.id, tipo: 'saco', rondas: m.rondas, rondaSeg: m.rondaSeg, descansoSeg: m.descansoSeg };
+    }
     case 'lista':
       return { id: novoId(), formato: 'lista', parte, itens: [] };
     case 'series':
@@ -77,7 +87,8 @@ function itensPorRonda(b: BlocoCronometrado): ItemBloco[] {
 type Escolha =
   | { tipo: 'series'; bloco: number }
   | { tipo: 'item'; bloco: number }
-  | { tipo: 'ronda'; bloco: number; ronda: number | 'todas' };
+  | { tipo: 'ronda'; bloco: number; ronda: number | 'todas' }
+  | { tipo: 'drills'; bloco: number };
 
 export function EditorRotina(props: { rotinaId: string; aoFechar: () => void }) {
   const exercicios = useLiveQuery(() => db.exercicios.toArray());
@@ -104,6 +115,13 @@ export function EditorRotina(props: { rotinaId: string; aoFechar: () => void }) 
     props.aoFechar();
   };
 
+  if (escolher?.tipo === 'drills') {
+    const b = rotina.blocos[escolher.bloco];
+    if (b.formato === 'combate') {
+      return <EscolherDrill modalidade={b.modalidade} selecionados={b.drills ?? []} aoMudar={(ids) => mudarBloco(escolher.bloco, { ...b, drills: ids })} aoFechar={() => setEscolher(null)} />;
+    }
+  }
+
   if (escolher) {
     return (
       <EscolherExercicio
@@ -113,12 +131,12 @@ export function EditorRotina(props: { rotinaId: string; aoFechar: () => void }) 
             const b = bs[escolher.bloco];
             if (escolher.tipo === 'series' && b.formato === 'series') {
               b.exercicios.push({ exercicioId: e.id, descansoSeg: 120, series: [SERIE_PADRAO, SERIE_PADRAO, SERIE_PADRAO].map((s) => ({ ...s })) });
-            } else if (escolher.tipo === 'ronda' && b.formato !== 'series' && b.formato !== 'cardio' && b.formato !== 'lista') {
+            } else if (escolher.tipo === 'ronda' && eCronometrado(b)) {
               const itens = itensPorRonda(b);
               const pos = escolher.ronda === 'todas' ? itens.map((_, i) => i) : [escolher.ronda];
               for (const i of pos) itens[i] = { ...itens[i], exercicioId: e.id };
               bs[escolher.bloco] = { ...b, itens, alternar: true };
-            } else if (escolher.tipo === 'item' && (b.formato === 'lista' || (b.formato !== 'series' && b.formato !== 'cardio'))) {
+            } else if (escolher.tipo === 'item' && (b.formato === 'lista' || eCronometrado(b))) {
               const unidade = unidadePadrao(e);
               const quantidade = unidade === 's' ? 30 : unidade === 'm' ? (e.padrao === 'Transporte' ? 50 : 500) : 10;
               b.itens.push({ exercicioId: e.id, unidade, quantidade });
@@ -171,6 +189,9 @@ export function EditorRotina(props: { rotinaId: string; aoFechar: () => void }) 
                 }
                 if (b.formato === 'lista') {
                   return <CartaoLista key={b.id} bloco={b} exercicios={exercicios} controlos={controlos} aoMudar={(nb) => mudarBloco(i, nb)} aoAdicionar={() => setEscolher({ tipo: 'item', bloco: i })} />;
+                }
+                if (b.formato === 'combate') {
+                  return <CartaoCombate key={b.id} bloco={b} controlos={controlos} aoMudar={(nb) => mudarBloco(i, nb)} aoEscolherDrills={() => setEscolher({ tipo: 'drills', bloco: i })} />;
                 }
                 if (b.formato === 'cardio') {
                   return <CartaoCardio key={b.id} bloco={b} controlos={controlos} aoMudar={(nb) => mudarBloco(i, nb)} />;
@@ -461,6 +482,41 @@ function CartaoCardio(props: { bloco: BlocoCardio; controlos: ReactNode; aoMudar
           </label>
         )}
       </div>
+    </div>
+  );
+}
+
+function CartaoCombate(props: { bloco: BlocoCombate; controlos: ReactNode; aoMudar: (b: BlocoCombate) => void; aoEscolherDrills: () => void }) {
+  const { bloco } = props;
+  const drills = useLiveQuery(() => db.drills.toArray()) ?? [];
+  const mudar = (p: Partial<BlocoCombate>) => props.aoMudar({ ...bloco, ...p });
+  const mudarModalidade = (m: ModalidadeCombate) => {
+    const x = modalidadeCombate(m);
+    mudar({ modalidade: m, tipo: tipoValido(m, bloco.tipo), rondas: x.rondas, rondaSeg: x.rondaSeg, descansoSeg: x.descansoSeg, drills: [] });
+  };
+  return (
+    <div className="placa">
+      <Cabecalho titulo={tituloCombate(bloco)} detalhe={`${fmtRondas(bloco)}. Na Sessão tens o temporizador de rondas.`} controlos={props.controlos} />
+      <div className="grelha-campos">
+        <label className="campo">Modalidade
+          <select value={bloco.modalidade} onChange={(e) => mudarModalidade(e.target.value as ModalidadeCombate)}>
+            {MODALIDADES_COMBATE.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+          </select>
+        </label>
+        <label className="campo">Tipo
+          <select value={tipoValido(bloco.modalidade, bloco.tipo)} onChange={(e) => mudar({ tipo: e.target.value as TipoCombate })}>
+            {tiposDe(bloco.modalidade).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+          </select>
+        </label>
+        <CampoNumero rotulo="Rondas" valor={bloco.rondas} aoMudar={(v) => mudar({ rondas: Math.min(30, Math.max(1, v ?? 1)) })} />
+        <CampoNumero rotulo="Cada ronda (min)" valor={bloco.rondaSeg} escala={60} aoMudar={(v) => mudar({ rondaSeg: Math.max(10, v ?? 180) })} />
+        <CampoNumero rotulo="Descanso (s)" valor={bloco.descansoSeg} aoMudar={(v) => mudar({ descansoSeg: Math.max(0, v ?? 0) })} />
+      </div>
+      {(bloco.drills?.length ?? 0) > 0 && <div className="fichas">{bloco.drills!.map((id) => <span key={id} className="ficha">{nomeDoDrill(drills, id)}</span>)}</div>}
+      <button className="botao" style={{ alignSelf: 'flex-start' }} onClick={props.aoEscolherDrills}>{bloco.drills?.length ? 'Mudar Drills' : 'Escolher Drills'}</button>
+      <label className="campo">Notas (opcional)
+        <input value={bloco.notas ?? ''} placeholder="Ex.: foco no pontapé de trás" onChange={(e) => mudar({ notas: e.target.value })} />
+      </label>
     </div>
   );
 }

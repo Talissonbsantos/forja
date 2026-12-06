@@ -71,14 +71,14 @@ h1, h2, h3 { margin: 0; line-height: 1.1; }
 
 .barra-nav {
   position: sticky; bottom: 0;
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
   background: var(--aco-polido);
-  padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px);
+  padding: 6px 4px calc(env(safe-area-inset-bottom) + 6px);
 }
 .barra-nav button {
   border: none; background: none; color: var(--lima);
   min-height: var(--toque); display: flex; flex-direction: column; align-items: center; gap: 3px;
-  font-size: 0.75rem; font-weight: 600;
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: -0.01em;
 }
 .barra-nav button[aria-current='page'] { color: var(--acao); }
 
@@ -235,3 +235,13 @@ h1, h2, h3 { margin: 0; line-height: 1.1; }
 .etiqueta-parte { font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--lima); text-align: center; }
 .grelha-serie.campo input, .grelha-serie.campo select { min-width: 0; width: 100%; padding: 0 8px; }
 .sessao-series .escala-rpe button { background: var(--aco-polido); }
+
+/* Artes marciais (passo 5) */
+.relogio.aviso-fim .mostrador { color: var(--acao); }
+.pontos-rondas { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.pontos-rondas span { width: 14px; height: 14px; border-radius: 4px; border: 2px solid var(--aco-linha); }
+.pontos-rondas span.atual { border-color: var(--acao); }
+.pontos-rondas span.feita { background: var(--acao); border-color: var(--acao); }
+.fichas { display: flex; flex-wrap: wrap; gap: 6px; }
+.ficha { background: var(--aco-polido); border-radius: 10px; padding: 6px 10px; font-size: 0.875rem; font-weight: 600; }
+.placa .ficha { background: var(--aco); }
