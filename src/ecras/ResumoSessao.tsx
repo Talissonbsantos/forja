@@ -4,6 +4,7 @@ import { db } from '../db';
 import { contarSeries, corTempera, duracao, fmtKg, fmtRpe, nomeDoExercicio, rotinaDeSessao, volumeSessao } from '../logica';
 import { fmtRecorde, NOMES_RECORDE, recordesDaSessao } from '../progresso';
 import { IconeFechar } from '../Icones';
+import { fmtItem, fmtTempo, melhorAnterior, nomeDoBloco, passosDaSessao, pontuacao, resultadosAnteriores, resumoFormato, totaisHyrox, trocosDoResultado } from '../circuitos';
 
 export function ResumoSessao(props: { sessaoId: string; aoFechar: () => void }) {
   const sessao = useLiveQuery(() => db.sessoes.get(props.sessaoId), [props.sessaoId]);
@@ -25,8 +26,15 @@ export function ResumoSessao(props: { sessaoId: string; aoFechar: () => void }) 
         <h1 className="titulo-ecra">{sessao.nome}</h1>
         <div className="linha" style={{ gap: 24 }}>
           <div className="pilha" style={{ gap: 0 }}><span className="num" style={{ fontSize: '1.75rem', fontWeight: 800 }}>{sessao.fim ? duracao(sessao.inicio, sessao.fim) : '–'}</span><span className="lima pequeno">Duração</span></div>
-          <div className="pilha" style={{ gap: 0 }}><span className="num" style={{ fontSize: '1.75rem', fontWeight: 800 }}>{contarSeries(sessao)}</span><span className="lima pequeno">Séries efetivas</span></div>
-          <div className="pilha" style={{ gap: 0 }}><span className="num" style={{ fontSize: '1.75rem', fontWeight: 800 }}>{fmtKg(Math.round(volumeSessao(sessao)))}</span><span className="lima pequeno">Volume (kg)</span></div>
+          {(contarSeries(sessao) > 0 || !sessao.blocos?.length) && (
+            <>
+              <div className="pilha" style={{ gap: 0 }}><span className="num" style={{ fontSize: '1.75rem', fontWeight: 800 }}>{contarSeries(sessao)}</span><span className="lima pequeno">Séries efetivas</span></div>
+              <div className="pilha" style={{ gap: 0 }}><span className="num" style={{ fontSize: '1.75rem', fontWeight: 800 }}>{fmtKg(Math.round(volumeSessao(sessao)))}</span><span className="lima pequeno">Volume (kg)</span></div>
+            </>
+          )}
+          {(sessao.blocos?.length ?? 0) > 0 && (
+            <div className="pilha" style={{ gap: 0 }}><span className="num" style={{ fontSize: '1.75rem', fontWeight: 800 }}>{sessao.blocos!.length}</span><span className="lima pequeno">{sessao.blocos!.length === 1 ? 'Bloco cronometrado' : 'Blocos cronometrados'}</span></div>
+          )}
         </div>
 
         {recordes.length > 0 && (
@@ -35,7 +43,51 @@ export function ResumoSessao(props: { sessaoId: string; aoFechar: () => void }) 
           </div>
         )}
 
-        {sessao.exercicios.map((e, i) => (
+        {passosDaSessao(sessao).map((passo) => {
+          if (passo.tipo === 'bloco') {
+            const r = sessao.blocos![passo.i];
+            const p = pontuacao(r);
+            const melhor = melhorAnterior(todas, r.plano.id, sessao.id);
+            const recorde = p && melhor && (p.menorMelhor ? p.valor < melhor.pontuacao.valor : p.valor > melhor.pontuacao.valor);
+            const trocos = r.plano.formato === 'fortime' ? trocosDoResultado(r, resultadosAnteriores(todas, r.plano.id, sessao.id)) : [];
+            const cor = corTempera(r.rpe);
+            return (
+              <div key={`b${passo.i}`} className="placa" style={{ gap: 8 }}>
+                <div className="linha entre">
+                  <strong>{nomeDoBloco(r.plano)}</strong>
+                  <span className="lima pequeno">{resumoFormato(r.plano)}</span>
+                </div>
+                <div className="linha entre" style={{ flexWrap: 'wrap', gap: 6 }}>
+                  <span className="num" style={{ fontSize: '1.5rem', fontWeight: 800 }}>{p?.texto ?? 'Por terminar'}</span>
+                  {r.rpe != null && cor && <span style={{ background: cor.fundo, color: cor.texto, borderRadius: 8, padding: '2px 10px', fontWeight: 800 }}>RPE {fmtRpe(r.rpe)}</span>}
+                </div>
+                {recorde && <span className="selo-recorde" style={{ alignSelf: 'flex-start' }}>Melhor resultado neste Bloco</span>}
+                {!recorde && melhor && <span className="lima pequeno">O teu melhor: {melhor.pontuacao.texto}</span>}
+                {r.plano.hyrox && trocos.length > 0 && (() => {
+                  const tot = totaisHyrox(trocos);
+                  return <span className="lima pequeno">Corrida {fmtTempo(tot.corrida)}, estações e transições {fmtTempo(tot.estacoes)}</span>;
+                })()}
+                {trocos.length > 0 ? (
+                  <table className="trocos">
+                    <tbody>
+                      {trocos.map((x, j) => (
+                        <tr key={j}>
+                          <td>{fmtItem(r.plano.itens[j % r.plano.itens.length], nomeDoExercicio(exercicios, x.exercicioId))}</td>
+                          <td className="num">{fmtTempo(x.seg)}{x.melhor != null && <span className="lima" style={{ fontWeight: 400 }}> ({x.seg <= x.melhor ? 'melhor' : `+${Math.round(x.seg - x.melhor)} s`})</span>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  r.plano.itens.map((it, j) => <span key={j} className="pequeno">{fmtItem(it, nomeDoExercicio(exercicios, it.exercicioId))}</span>)
+                )}
+                {r.notas && <span className="lima pequeno">{r.notas}</span>}
+              </div>
+            );
+          }
+          const e = sessao.exercicios[passo.i];
+          const i = passo.i;
+          return (
           <div key={i} className="placa" style={{ gap: 8 }}>
             <strong>{nomeDoExercicio(exercicios, e.exercicioId)}</strong>
             {recordes.filter((r) => r.exercicioId === e.exercicioId).map((r) => (
@@ -58,7 +110,8 @@ export function ResumoSessao(props: { sessaoId: string; aoFechar: () => void }) 
               );
             })}
           </div>
-        ))}
+          );
+        })}
 
         {!sessao.rotinaId && !guardada && (
           <div className="placa">

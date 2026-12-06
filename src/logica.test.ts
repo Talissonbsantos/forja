@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ForjaDB, type Rotina, type Sessao } from './db';
+import { ForjaDB, type BlocoSeries, type Rotina, type Sessao } from './db';
 import { EXERCICIOS_BASE } from './biblioteca';
 import { corTempera, fmtKg, proposta, rotinaDeSessao, sessaoDeRotina, ultimaVez, volumeSessao } from './logica';
 import { criarCopia, restaurarCopia, seriesEmCsv, validarCopia } from './backup';
@@ -74,8 +74,8 @@ describe('Rotina e Sessão', () => {
 
     const feita = sessao('x', 0, 100);
     const nova = rotinaDeSessao(feita, 'Nova');
-    expect(nova.blocos[0].exercicios[0].series).toHaveLength(2);
-    expect(nova.blocos[0].exercicios[0].series[1]).toMatchObject({ repsMin: 8, rpeAlvo: 8 });
+    expect((nova.blocos[0] as BlocoSeries).exercicios[0].series).toHaveLength(2);
+    expect((nova.blocos[0] as BlocoSeries).exercicios[0].series[1]).toMatchObject({ repsMin: 8, rpeAlvo: 8 });
   });
 
   it('não conta aquecimentos no volume', () => {

@@ -3,12 +3,22 @@ import { db, type Rotina, type Sessao } from '../db';
 import { iniciarSessao } from '../acoes';
 import { contarSeries, corTempera, duracao, fmtRpe, seriesEfetivas } from '../logica';
 import { inicioDaSemana } from '../progresso';
+import { blocoFeito, exerciciosDoBloco } from '../circuitos';
 
 const DIAS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 
 function rpeMedio(s: Sessao) {
-  const rpes = s.exercicios.flatMap((e) => seriesEfetivas(e.series)).map((x) => x.rpe).filter((r): r is number => r != null);
+  const rpes = [...s.exercicios.flatMap((e) => seriesEfetivas(e.series)).map((x) => x.rpe), ...(s.blocos ?? []).map((b) => b.rpe)].filter((r): r is number => r != null);
   return rpes.length ? Math.round((rpes.reduce((a, b) => a + b, 0) / rpes.length) * 2) / 2 : undefined;
+}
+
+/** "12 Séries" ou "12 Séries e 1 Bloco". */
+function resumoRegisto(s: Sessao) {
+  const n = contarSeries(s);
+  const b = (s.blocos ?? []).filter(blocoFeito).length;
+  const series = n === 1 ? '1 Série' : `${n} Séries`;
+  const blocos = b === 1 ? '1 Bloco' : `${b} Blocos`;
+  return b && !n ? blocos : b ? `${series} e ${blocos}` : series;
 }
 
 /** A Rotina feita há mais tempo (ou nunca feita) é a sugestão de hoje, até haver Programas. */
@@ -54,13 +64,13 @@ export function Hoje(props: {
               <strong>{props.ativa.nome}</strong>
               <span className="lima num">{duracao(props.ativa.inicio)}</span>
             </div>
-            <span className="lima">{contarSeries(props.ativa)} Séries registadas</span>
+            <span className="lima">Registo: {resumoRegisto(props.ativa)}</span>
             <button className="botao botao-principal" onClick={props.aoAbrirSessao}>Continuar Sessão</button>
           </div>
         ) : sugerida ? (
           <div className="placa">
             <div className="linha entre lima" style={{ fontSize: '0.9375rem' }}>
-              <span>{(() => { const n = sugerida.blocos.reduce((t, b) => t + b.exercicios.length, 0); return n === 1 ? '1 exercício' : `${n} exercícios`; })()}</span>
+              <span>{(() => { const n = sugerida.blocos.reduce((t, b) => t + exerciciosDoBloco(b).length, 0); return n === 1 ? '1 exercício' : `${n} exercícios`; })()}</span>
               <span>A que fizeste há mais tempo</span>
             </div>
             <button className="botao botao-principal" onClick={() => comecar(sugerida)}>Começar Sessão</button>
@@ -110,7 +120,7 @@ export function Hoje(props: {
                 <button key={s.id} className="item" onClick={() => props.aoVerSessao(s.id)}>
                   <span>{s.nome}</span>
                   <span className="lima pequeno">
-                    {new Date(s.inicio).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}, {contarSeries(s)} Séries
+                    {new Date(s.inicio).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })}, {resumoRegisto(s)}
                   </span>
                 </button>
               ))}

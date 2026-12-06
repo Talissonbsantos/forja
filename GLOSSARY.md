@@ -16,6 +16,14 @@ _Evitar_: Treino, template, ficha
 Parte de uma Rotina com um formato próprio: Séries, Circuito/Rounds, AMRAP, EMOM, For Time ou Intervalos.
 _Evitar_: Secção, parte
 
+**Bloco cronometrado**:
+Bloco com relógio (Circuito, AMRAP, EMOM, For Time ou Intervalos), feito de Exercícios com uma quantidade por ronda (repetições, metros, calorias ou segundos).
+_Evitar_: WOD, metcon (como termo da app)
+
+**Ronda**:
+Uma passagem completa por todos os Exercícios de um Bloco cronometrado.
+_Evitar_: Round, volta
+
 **Objetivo**:
 Finalidade de um Programa de força: Hipertrofia, Força, Potência ou Powerbuilding.
 _Evitar_: Meta, foco
@@ -45,6 +53,14 @@ _Evitar_: Treino, workout, log
 **Série**:
 Uma execução de um exercício, com carga, repetições e esforço (ex.: 80 kg × 8 @ RPE 8).
 _Evitar_: Set
+
+**Resultado do Bloco**:
+O que ficou registado de um Bloco cronometrado: tempo (Circuito, For Time), rondas e repetições a mais (AMRAP) ou rondas completas (EMOM, Intervalos).
+_Evitar_: Score, pontuação
+
+**Troço**:
+Cada parte de um For Time com tempo parcial próprio; numa simulação Hyrox, cada 1 km de corrida e cada estação.
+_Evitar_: Split, segmento
 
 **Série efetiva**:
 Série que conta para o volume semanal por músculo; exclui aquecimentos.

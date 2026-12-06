@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, DEFINICOES_PADRAO, type Serie, type Sessao, type TipoSerie } from '../db';
+import { db, DEFINICOES_PADRAO, type BlocoNaSessao, type FormatoCronometrado, type Serie, type Sessao, type TipoSerie } from '../db';
+import { DESCRICAO_FORMATO, limparSessao, melhorAnterior, NOMES_FORMATO, nomeDoBloco, novoBloco, passosDaSessao, resultadosAnteriores, temRegisto, unidadePadrao } from '../circuitos';
+import { BlocoSessao } from './BlocoSessao';
 import { corTempera, duracao, fmtAlvo, fmtKg, fmtRpe, nomeDoExercicio, proposta, ultimaVez } from '../logica';
 import { historicoExercicio, sugerirProgressao } from '../progresso';
 import { EscolherExercicio } from './EscolherExercicio';
 import { NOMES_TIPO } from './EditorRotina';
+import { prepararSom, bip } from '../som';
 import { IconeBaixo, IconeMais, IconeSeguinte, IconeVoltar } from '../Icones';
 
 const ESCALA = [6, 7, 8, 8.5, 9, 10];
@@ -42,36 +45,18 @@ function useAgora(ativo: boolean) {
   return agora;
 }
 
-let audio: AudioContext | null = null;
-function prepararSom() {
-  try {
-    audio ??= new AudioContext();
-    if (audio.state === 'suspended') audio.resume();
-  } catch {
-    audio = null;
-  }
-}
-function tocarFimDescanso() {
-  if (!audio) return;
-  [0, 0.25, 0.5].forEach((t) => {
-    const o = audio!.createOscillator();
-    const g = audio!.createGain();
-    o.frequency.value = 880;
-    g.gain.setValueAtTime(0.25, audio!.currentTime + t);
-    g.gain.exponentialRampToValueAtTime(0.001, audio!.currentTime + t + 0.2);
-    o.connect(g).connect(audio!.destination);
-    o.start(audio!.currentTime + t);
-    o.stop(audio!.currentTime + t + 0.2);
-  });
-}
-
 export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoTerminar: (id: string) => void }) {
   const { sessao } = props;
   const exercicios = useLiveQuery(() => db.exercicios.toArray());
   const historico = useLiveQuery(() => db.sessoes.toArray());
   const definicoes = useLiveQuery(() => db.definicoes.get('definicoes')) ?? DEFINICOES_PADRAO;
 
-  const [indice, setIndice] = useState(Math.max(0, sessao.exercicios.findIndex((e) => !e.alvo || e.series.length < e.alvo.length)));
+  const passos = passosDaSessao(sessao);
+  const [indice, setIndice] = useState(() =>
+    Math.max(0, passos.findIndex((p) => (p.tipo === 'bloco' ? sessao.blocos![p.i].fim == null : (() => { const e = sessao.exercicios[p.i]; return !e.alvo || e.series.length < e.alvo.length; })()))),
+  );
+  const [escolherBloco, setEscolherBloco] = useState<number | null>(null);
+  const [novoFormato, setNovoFormato] = useState(false);
   const [kg, setKg] = useState(20);
   const [reps, setReps] = useState(8);
   const [rpe, setRpe] = useState<number | undefined>(undefined);
@@ -87,7 +72,10 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
   useEcraLigado();
   const agora = useAgora(true);
 
-  const atual = sessao.exercicios[indice];
+  const passo = passos[Math.min(indice, passos.length - 1)];
+  const ie = passo?.tipo === 'exercicio' ? passo.i : -1;
+  const atual = ie >= 0 ? sessao.exercicios[ie] : undefined;
+  const blocoAtual = passo?.tipo === 'bloco' ? sessao.blocos![passo.i] : undefined;
   const exercicio = exercicios?.find((e) => e.id === atual?.exercicioId);
   const anterior = atual && historico ? ultimaVez(historico, atual.exercicioId, sessao.id) : null;
   const salto = (exercicio && definicoes.saltos[exercicio.equipamento]) || 2.5;
@@ -125,7 +113,7 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
   useEffect(() => {
     if (descansoAte && restante <= 0 && !tocou.current) {
       tocou.current = true;
-      tocarFimDescanso();
+      bip('fim');
       setDescansoAte(null);
     }
   }, [restante, descansoAte]);
@@ -139,14 +127,14 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
     const s = structuredClone(sessao);
     const serie: Serie = { tipo, kg, reps, rpe, feitaEm: Date.now() };
     if (editando != null) {
-      s.exercicios[indice].series[editando] = { ...serie, feitaEm: s.exercicios[indice].series[editando].feitaEm };
+      s.exercicios[ie].series[editando] = { ...serie, feitaEm: s.exercicios[ie].series[editando].feitaEm };
       setEditando(null);
     } else {
-      s.exercicios[indice].series.push(serie);
-      setNova(s.exercicios[indice].series.length - 1);
+      s.exercicios[ie].series.push(serie);
+      setNova(s.exercicios[ie].series.length - 1);
       if (definicoes.temporizador && tipo !== 'aquecimento') {
         tocou.current = false;
-        setDescansoAte(Date.now() + (atual.descansoSeg || definicoes.descansoPadraoSeg) * 1000);
+        setDescansoAte(Date.now() + (atual!.descansoSeg || definicoes.descansoPadraoSeg) * 1000);
       }
     }
     await guardar(s);
@@ -155,13 +143,13 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
   const apagarSerie = async () => {
     if (editando == null) return;
     const s = structuredClone(sessao);
-    s.exercicios[indice].series.splice(editando, 1);
+    s.exercicios[ie].series.splice(editando, 1);
     setEditando(null);
     await guardar(s);
   };
 
   const editar = (i: number) => {
-    const x = atual.series[i];
+    const x = atual!.series[i];
     setEditando(i);
     setKg(x.kg);
     setReps(x.reps);
@@ -170,14 +158,34 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
   };
 
   const fechar = async () => {
-    const total = sessao.exercicios.reduce((t, e) => t + e.series.length, 0);
-    if (total === 0) {
+    if (!temRegisto(sessao)) {
       await db.sessoes.delete(sessao.id);
       return;
     }
-    await guardar({ ...sessao, fim: Date.now(), exercicios: sessao.exercicios.filter((e) => e.series.length > 0) });
+    await guardar({ ...limparSessao(sessao), fim: Date.now() });
     props.aoTerminar(sessao.id);
   };
+
+  const mudarBloco = (i: number, r: BlocoNaSessao) => {
+    const s = structuredClone(sessao);
+    s.blocos![i] = r;
+    return guardar(s);
+  };
+
+  if (escolherBloco != null) {
+    return (
+      <EscolherExercicio
+        aoFechar={() => setEscolherBloco(null)}
+        aoEscolher={async (e) => {
+          const s = structuredClone(sessao);
+          const unidade = unidadePadrao(e);
+          s.blocos![escolherBloco].plano.itens.push({ exercicioId: e.id, unidade, quantidade: unidade === 'm' ? 500 : 10 });
+          await guardar(s);
+          setEscolherBloco(null);
+        }}
+      />
+    );
+  }
 
   if (escolher) {
     return (
@@ -187,7 +195,7 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
           const s = structuredClone(sessao);
           s.exercicios.push({ exercicioId: e.id, descansoSeg: definicoes.descansoPadraoSeg, series: [] });
           await guardar(s);
-          setIndice(s.exercicios.length - 1);
+          setIndice(passosDaSessao(s).length - 1);
           setEditando(null);
           setEscolher(false);
         }}
@@ -211,9 +219,9 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
         {terminar && (
           <div className="aviso pilha">
             <span>
-              {sessao.exercicios.some((e) => e.series.length)
-                ? 'Terminar a Sessão? Os exercícios sem Séries não ficam guardados.'
-                : 'Ainda não registaste nenhuma Série. Terminar descarta esta Sessão.'}
+              {temRegisto(sessao)
+                ? 'Terminar a Sessão? Os exercícios sem Séries e os Blocos por começar não ficam guardados.'
+                : 'Ainda não registaste nada. Terminar descarta esta Sessão.'}
             </span>
             <div className="linha">
               <button className="botao" style={{ flex: 1 }} onClick={() => setTerminar(false)}>Continuar a treinar</button>
@@ -222,26 +230,40 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
           </div>
         )}
 
-        {atual ? (
+        {passo ? (
           <>
             <div className="linha entre" style={{ marginTop: 8 }}>
-              <button className="botao botao-icone" aria-label="Exercício anterior" disabled={indice === 0} onClick={() => { setIndice(indice - 1); setEditando(null); }}><IconeVoltar /></button>
-              <h1 className="largo" style={{ fontSize: '1.5rem', fontWeight: 700, textAlign: 'center', flex: 1 }}>{exercicio?.nome ?? nomeDoExercicio(exercicios, atual.exercicioId)}</h1>
-              <button className="botao botao-icone" aria-label="Exercício seguinte" disabled={indice >= sessao.exercicios.length - 1} onClick={() => { setIndice(indice + 1); setEditando(null); }}><IconeSeguinte /></button>
+              <button className="botao botao-icone" aria-label="Passo anterior" disabled={indice === 0} onClick={() => { setIndice(indice - 1); setEditando(null); }}><IconeVoltar /></button>
+              <h1 className="largo" style={{ fontSize: '1.5rem', fontWeight: 700, textAlign: 'center', flex: 1 }}>
+                {blocoAtual ? nomeDoBloco(blocoAtual.plano) : exercicio?.nome ?? nomeDoExercicio(exercicios, atual!.exercicioId)}
+              </h1>
+              <button className="botao botao-icone" aria-label="Passo seguinte" disabled={indice >= passos.length - 1} onClick={() => { setIndice(indice + 1); setEditando(null); }}><IconeSeguinte /></button>
             </div>
             <span className="etiqueta-alvo" style={{ textAlign: 'center' }}>
-              Exercício {indice + 1} de {sessao.exercicios.length}
-              {atual.alvo?.length ? `, alvo ${atual.alvo.filter((a) => a.tipo !== 'aquecimento').length} × ${fmtAlvo(atual.alvo.find((a) => a.tipo !== 'aquecimento') ?? atual.alvo[0])}` : ''}
+              {blocoAtual ? 'Bloco' : 'Exercício'} {indice + 1} de {passos.length}
+              {atual?.alvo?.length ? `, alvo ${atual.alvo.filter((a) => a.tipo !== 'aquecimento').length} × ${fmtAlvo(atual.alvo.find((a) => a.tipo !== 'aquecimento') ?? atual.alvo[0])}` : ''}
             </span>
           </>
         ) : (
           <div className="pilha" style={{ marginTop: 24 }}>
             <h1 className="titulo-ecra" style={{ fontSize: '1.75rem' }}>Sessão livre</h1>
-            <p className="lima">Adiciona o primeiro exercício para começar a registar Séries.</p>
+            <p className="lima">Adiciona o primeiro exercício para registar Séries, ou um Bloco cronometrado para um circuito.</p>
           </div>
         )}
       </div>
 
+      {blocoAtual && passo?.tipo === 'bloco' ? (
+        <BlocoSessao
+          resultado={blocoAtual}
+          exercicios={exercicios}
+          agora={agora}
+          melhor={melhorAnterior(historico, blocoAtual.plano.id, sessao.id)}
+          anteriores={resultadosAnteriores(historico, blocoAtual.plano.id, sessao.id)}
+          aoMudar={(r) => mudarBloco(passo.i, r)}
+          aoAdicionarExercicio={() => setEscolherBloco(passo.i)}
+        />
+      ) : (
+      <>
       <div className="sessao-series">
         {atual && (
           <>
@@ -299,6 +321,37 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
         <button className="botao botao-texto" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => setEscolher(true)}>
           <IconeMais /> Adicionar exercício
         </button>
+        {novoFormato ? (
+          <div className="placa">
+            <strong>Novo Bloco cronometrado</strong>
+            <div className="lista">
+              {(['circuito', 'amrap', 'emom', 'fortime', 'intervalos'] as FormatoCronometrado[]).map((f) => (
+                <button
+                  key={f}
+                  className="item"
+                  onClick={async () => {
+                    const s = structuredClone(sessao);
+                    s.blocos = [...(s.blocos ?? []), { plano: novoBloco(f), depoisDe: s.exercicios.length }];
+                    await guardar(s);
+                    setNovoFormato(false);
+                    setEditando(null);
+                    setIndice(passosDaSessao(s).length - 1);
+                  }}
+                >
+                  <span className="pilha" style={{ gap: 2 }}>
+                    <strong>{NOMES_FORMATO[f]}</strong>
+                    <span className="lima pequeno">{DESCRICAO_FORMATO[f]}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button className="botao" onClick={() => setNovoFormato(false)}>Cancelar</button>
+          </div>
+        ) : (
+          <button className="botao botao-texto" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => setNovoFormato(true)}>
+            <IconeMais /> Adicionar Bloco cronometrado
+          </button>
+        )}
       </div>
 
       {atual && (
@@ -362,6 +415,8 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
             <button className="botao botao-principal" onClick={registar}>Registar Série</button>
           )}
         </div>
+      )}
+      </>
       )}
     </div>
   );
