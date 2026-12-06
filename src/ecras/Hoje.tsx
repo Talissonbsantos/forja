@@ -2,14 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Rotina, type Sessao } from '../db';
 import { iniciarSessao } from '../acoes';
 import { contarSeries, corTempera, duracao, fmtRpe, seriesEfetivas } from '../logica';
+import { inicioDaSemana } from '../progresso';
 
 const DIAS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
-
-function inicioDaSemana(d = new Date()) {
-  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-  return x;
-}
 
 function rpeMedio(s: Sessao) {
   const rpes = s.exercicios.flatMap((e) => seriesEfetivas(e.series)).map((x) => x.rpe).filter((r): r is number => r != null);

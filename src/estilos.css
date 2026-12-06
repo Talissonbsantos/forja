@@ -167,3 +167,23 @@ h1, h2, h3 { margin: 0; line-height: 1.1; }
 }
 .aviso { background: var(--aco-polido); border-radius: 14px; padding: 12px 14px; font-size: 0.9375rem; }
 .etiqueta-alvo { font-size: 0.9375rem; color: var(--lima); }
+
+/* Progresso (passo 2) */
+.grafico { display: flex; flex-direction: column; gap: 6px; }
+.grafico .eixo { font-size: 11px; fill: var(--lima); font-variant-numeric: tabular-nums; }
+.valores summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.valores table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.valores td { padding: 4px 0; border-bottom: 1px solid var(--aco-linha); }
+.valores td:last-child { text-align: right; font-weight: 600; }
+.segmentos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.segmentos button { min-height: 40px; border-radius: 12px; border: none; background: var(--aco); font-size: 0.875rem; font-weight: 600; }
+.segmentos button[aria-pressed='true'] { background: var(--grafite); color: var(--aco); }
+.recordes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.recorde { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; background: var(--aco); border: none; border-radius: 14px; padding: 10px; }
+.musculos { display: flex; flex-direction: column; gap: 8px; }
+.musculo { display: grid; grid-template-columns: 7.5em 1fr 2em; align-items: center; gap: 8px; font-size: 0.9375rem; }
+.barra-musculo { position: relative; height: 14px; border-radius: 7px; background: var(--aco); overflow: hidden; }
+.barra-musculo .faixa { position: absolute; top: 0; bottom: 0; background: var(--aco-linha); }
+.barra-musculo .enchimento { position: absolute; left: 0; top: 3px; bottom: 3px; border-radius: 0 4px 4px 0; background: var(--acao); }
+.sugestao { background: var(--aco-polido); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 0.9375rem; }
+.selo-recorde { white-space: nowrap; background: var(--grafite); color: var(--aco); border-radius: 8px; padding: 2px 8px; font-size: 0.8125rem; font-weight: 700; }

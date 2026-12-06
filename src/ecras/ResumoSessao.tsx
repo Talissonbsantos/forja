@@ -2,15 +2,18 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { contarSeries, corTempera, duracao, fmtKg, fmtRpe, nomeDoExercicio, rotinaDeSessao, volumeSessao } from '../logica';
+import { fmtRecorde, NOMES_RECORDE, recordesDaSessao } from '../progresso';
 import { IconeFechar } from '../Icones';
 
 export function ResumoSessao(props: { sessaoId: string; aoFechar: () => void }) {
   const sessao = useLiveQuery(() => db.sessoes.get(props.sessaoId), [props.sessaoId]);
   const exercicios = useLiveQuery(() => db.exercicios.toArray());
+  const todas = useLiveQuery(() => db.sessoes.toArray());
   const [nomeRotina, setNomeRotina] = useState('');
   const [guardada, setGuardada] = useState(false);
   const [confirmarApagar, setConfirmarApagar] = useState(false);
-  if (!sessao || !exercicios) return null;
+  if (!sessao || !exercicios || !todas) return null;
+  const recordes = recordesDaSessao(sessao, todas);
 
   return (
     <div className="ecra">
@@ -26,9 +29,21 @@ export function ResumoSessao(props: { sessaoId: string; aoFechar: () => void }) 
           <div className="pilha" style={{ gap: 0 }}><span className="num" style={{ fontSize: '1.75rem', fontWeight: 800 }}>{fmtKg(Math.round(volumeSessao(sessao)))}</span><span className="lima pequeno">Volume (kg)</span></div>
         </div>
 
+        {recordes.length > 0 && (
+          <div className="aviso" style={{ fontWeight: 600 }}>
+            {recordes.length === 1 ? 'Bateste 1 recorde nesta Sessão.' : `Bateste ${recordes.length} recordes nesta Sessão.`}
+          </div>
+        )}
+
         {sessao.exercicios.map((e, i) => (
           <div key={i} className="placa" style={{ gap: 8 }}>
             <strong>{nomeDoExercicio(exercicios, e.exercicioId)}</strong>
+            {recordes.filter((r) => r.exercicioId === e.exercicioId).map((r) => (
+              <div key={r.tipo} className="linha entre pequeno" style={{ flexWrap: "wrap", gap: 6 }}>
+                <span className="selo-recorde">Recorde: {NOMES_RECORDE[r.tipo]}</span>
+                <span className="num">{fmtRecorde(r)}{r.anterior != null && <span className="lima"> (antes {fmtRecorde({ tipo: r.tipo, valor: r.anterior })})</span>}</span>
+              </div>
+            ))}
             {e.series.map((x, j) => {
               const cor = x.tipo === 'aquecimento' ? null : corTempera(x.rpe);
               return (

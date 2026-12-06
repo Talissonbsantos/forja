@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, DEFINICOES_PADRAO, type Serie, type Sessao, type TipoSerie } from '../db';
 import { corTempera, duracao, fmtAlvo, fmtKg, fmtRpe, nomeDoExercicio, proposta, ultimaVez } from '../logica';
+import { historicoExercicio, sugerirProgressao } from '../progresso';
 import { EscolherExercicio } from './EscolherExercicio';
 import { NOMES_TIPO } from './EditorRotina';
 import { IconeBaixo, IconeMais, IconeSeguinte, IconeVoltar } from '../Icones';
@@ -92,6 +93,16 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
   const salto = (exercicio && definicoes.saltos[exercicio.equipamento]) || 2.5;
   const nFeitas = atual?.series.length ?? 0;
   const alvoAtual = atual?.alvo?.[nFeitas];
+  const sugestao = atual && historico && editando == null
+    ? sugerirProgressao({
+        alvo: alvoAtual,
+        feitasHoje: atual.series,
+        ultimaVez: anterior?.series ?? null,
+        historico: historicoExercicio(historico.filter((x) => x.id !== sessao.id), atual.exercicioId),
+        salto,
+      })
+    : null;
+  const sugestaoAplicada = sugestao != null && kg === sugestao.kg && reps === sugestao.reps;
 
   // Propor valores quando muda o exercício ou depois de registar.
   useEffect(() => {
@@ -259,6 +270,23 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
               <div className="serie grelha-serie por-fazer">
                 <span className="num indice">{tipo === 'aquecimento' ? 'A' : atual.series.filter((y) => y.tipo !== 'aquecimento').length + 1}</span>
                 <span>{alvoAtual ? `Alvo ${fmtAlvo(alvoAtual)}` : 'A registar'}</span>
+              </div>
+            )}
+            {sugestao && (
+              <div className="sugestao" aria-live="polite">
+                <div className="linha entre">
+                  <span>
+                    <span className="lima">{sugestao.direcao === 'subir' ? 'Sobe para ' : sugestao.direcao === 'descer' ? 'Baixa para ' : 'Mantém '}</span>
+                    <strong className="num">{fmtKg(sugestao.kg)} kg × {sugestao.reps}</strong>
+                  </span>
+                  {sugestaoAplicada ? (
+                    <span className="lima pequeno" style={{ fontWeight: 600 }}>Aplicada</span>
+                  ) : (
+                    <button className="botao" style={{ minHeight: 40, background: 'var(--aco)' }} onClick={() => { setKg(sugestao.kg); setReps(sugestao.reps); }}>Aplicar</button>
+                  )}
+                </div>
+                <span className="lima pequeno">{sugestao.motivo}</span>
+                {sugestao.deload && <span className="pequeno" style={{ fontWeight: 600 }}>{sugestao.deload}</span>}
               </div>
             )}
             <div ref={fimLista} className="pilha" style={{ gap: 2, marginTop: 8, fontSize: '0.9375rem' }}>
