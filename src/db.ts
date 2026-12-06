@@ -134,6 +134,24 @@ export interface Sessao {
   blocos?: BlocoNaSessao[];
 }
 
+/** Modalidades de Atividade de cardio (ver src/cardio.ts para unidades e ritmo). */
+export type TipoCardio = 'corrida' | 'caminhada' | 'bicicleta' | 'remo' | 'natacao' | 'eliptica' | 'skierg' | 'escadas' | 'corda' | 'outro';
+
+/** Atividade de cardio registada à mão (sem Apple Health, por ser PWA). */
+export interface Cardio {
+  id: string;
+  tipo: TipoCardio;
+  /** Quando começou. */
+  data: number;
+  duracaoSeg: number;
+  /** Distância em metros; o ritmo calcula-se a partir dela e da duração. */
+  distanciaM?: number;
+  /** Frequência cardíaca média em bpm. */
+  fcMedia?: number;
+  rpe?: number;
+  notas?: string;
+}
+
 export interface Definicoes {
   id: 'definicoes';
   temporizador: boolean;
@@ -154,6 +172,7 @@ export class ForjaDB extends Dexie {
   rotinas!: EntityTable<Rotina, 'id'>;
   sessoes!: EntityTable<Sessao, 'id'>;
   definicoes!: EntityTable<Definicoes, 'id'>;
+  cardio!: EntityTable<Cardio, 'id'>;
 
   constructor(nome = 'forja') {
     super(nome);
@@ -169,6 +188,8 @@ export class ForjaDB extends Dexie {
       const existentes = new Set(await tabela.toCollection().primaryKeys());
       await tabela.bulkAdd(EXERCICIOS_BASE.filter((e) => !existentes.has(e.id)));
     });
+    // Passo 4: registo de cardio.
+    this.version(3).stores({ cardio: 'id, data, tipo' });
     this.on('populate', (tx) => {
       tx.table('exercicios').bulkAdd(EXERCICIOS_BASE);
       tx.table('definicoes').add(DEFINICOES_PADRAO);

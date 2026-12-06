@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, DEFINICOES_PADRAO, type Definicoes } from '../db';
-import { criarCopia, descarregar, restaurarCopia, seriesEmCsv, validarCopia, type Copia } from '../backup';
+import { cardioEmCsv, criarCopia, descarregar, restaurarCopia, seriesEmCsv, validarCopia, type Copia } from '../backup';
 import { fmtKg } from '../logica';
 
 const CHAVE_ULTIMA = 'forja:ultima-copia';
@@ -23,10 +23,11 @@ export function Perfil() {
   const mudar = (p: Partial<Definicoes>) => db.definicoes.put({ ...def, ...p });
   const hoje = new Date().toISOString().slice(0, 10);
 
-  const exportar = async (formato: 'json' | 'csv') => {
+  const exportar = async (formato: 'json' | 'csv' | 'cardio') => {
     const c = await criarCopia();
     if (formato === 'json') descarregar(`forja-copia-${hoje}.json`, JSON.stringify(c), 'application/json');
-    else descarregar(`forja-series-${hoje}.csv`, seriesEmCsv(c), 'text/csv');
+    else if (formato === 'csv') descarregar(`forja-series-${hoje}.csv`, seriesEmCsv(c), 'text/csv');
+    else descarregar(`forja-cardio-${hoje}.csv`, cardioEmCsv(c), 'text/csv');
     const agora = new Date().toLocaleString('pt-PT');
     try {
       localStorage.setItem(CHAVE_ULTIMA, agora);
@@ -58,13 +59,14 @@ export function Perfil() {
           </span>
           <button className="botao botao-principal" onClick={() => exportar('json')}>Exportar cópia de segurança</button>
           <button className="botao" onClick={() => exportar('csv')}>Exportar Séries em CSV</button>
+          <button className="botao" onClick={() => exportar('cardio')}>Exportar cardio em CSV</button>
           <button className="botao" onClick={() => ficheiro.current?.click()}>Importar cópia de segurança</button>
           <input ref={ficheiro} type="file" accept="application/json,.json" hidden onChange={(e) => escolherFicheiro(e.target.files?.[0])} />
           {mensagem && <div className="aviso">{mensagem}</div>}
           {aRestaurar && (
             <div className="aviso pilha">
               <span>
-                Substituir todos os dados atuais pela cópia de {new Date(aRestaurar.exportadaEm).toLocaleString('pt-PT')}? Tem {aRestaurar.sessoes.length} Sessões e {aRestaurar.rotinas.length} Rotinas.
+                Substituir todos os dados atuais pela cópia de {new Date(aRestaurar.exportadaEm).toLocaleString('pt-PT')}? Tem {aRestaurar.sessoes.length} Sessões, {aRestaurar.rotinas.length} Rotinas e {aRestaurar.cardio.length} atividades de cardio.
               </span>
               <div className="linha">
                 <button className="botao" style={{ flex: 1 }} onClick={() => setARestaurar(null)}>Cancelar</button>

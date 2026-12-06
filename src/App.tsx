@@ -1,20 +1,22 @@
 import { useState, type ReactElement } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
-import { IconeHoje, IconePerfil, IconeProgresso, IconeRotinas } from './Icones';
+import { IconeCardio, IconeHoje, IconePerfil, IconeProgresso, IconeRotinas } from './Icones';
 import { Hoje } from './ecras/Hoje';
 import { Rotinas } from './ecras/Rotinas';
 import { Progresso } from './ecras/Progresso';
 import { Perfil } from './ecras/Perfil';
+import { Cardio } from './ecras/Cardio';
 import { EcraSessao } from './ecras/Sessao';
 import { EditorRotina } from './ecras/EditorRotina';
 import { ResumoSessao } from './ecras/ResumoSessao';
 
-type Separador = 'hoje' | 'rotinas' | 'progresso' | 'perfil';
+type Separador = 'hoje' | 'rotinas' | 'cardio' | 'progresso' | 'perfil';
 
 const SEPARADORES: { id: Separador; nome: string; Icone: () => ReactElement }[] = [
   { id: 'hoje', nome: 'Hoje', Icone: IconeHoje },
   { id: 'rotinas', nome: 'Rotinas', Icone: IconeRotinas },
+  { id: 'cardio', nome: 'Cardio', Icone: IconeCardio },
   { id: 'progresso', nome: 'Progresso', Icone: IconeProgresso },
   { id: 'perfil', nome: 'Perfil', Icone: IconePerfil },
 ];
@@ -52,6 +54,7 @@ export function App() {
           <Hoje ativa={ativa ?? null} aoAbrirSessao={abrirSessao} aoEditarRotina={setRotinaEmEdicao} aoVerSessao={setResumo} />
         )}
         {separador === 'rotinas' && <Rotinas aoEditar={setRotinaEmEdicao} aoAbrirSessao={abrirSessao} />}
+        {separador === 'cardio' && <Cardio />}
         {separador === 'progresso' && <Progresso aoVerSessao={setResumo} />}
         {separador === 'perfil' && <Perfil />}
       </main>

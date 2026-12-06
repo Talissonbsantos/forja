@@ -1,45 +1,51 @@
-import { db, type Definicoes, type Exercicio, type Rotina, type Sessao } from './db';
+import { db, type Cardio, type Definicoes, type Exercicio, type Rotina, type Sessao } from './db';
+import { fmtDuracao, modalidade, ritmo } from './cardio';
 
 export interface Copia {
   app: 'forja';
-  versao: 1;
+  /** 2 acrescenta o cardio; as cópias da versão 1 continuam a abrir (sem cardio). */
+  versao: 2;
   exportadaEm: string;
   exercicios: Exercicio[];
   rotinas: Rotina[];
   sessoes: Sessao[];
   definicoes: Definicoes[];
+  cardio: Cardio[];
 }
 
 export async function criarCopia(base = db): Promise<Copia> {
   return {
     app: 'forja',
-    versao: 1,
+    versao: 2,
     exportadaEm: new Date().toISOString(),
     exercicios: await base.exercicios.toArray(),
     rotinas: await base.rotinas.toArray(),
     sessoes: await base.sessoes.toArray(),
     definicoes: await base.definicoes.toArray(),
+    cardio: await base.cardio.toArray(),
   };
 }
 
 export function validarCopia(dados: unknown): Copia {
-  const c = dados as Partial<Copia>;
+  const c = dados as Omit<Partial<Copia>, 'versao'> & { versao?: number };
   if (!c || c.app !== 'forja') throw new Error('Este ficheiro não é uma cópia de segurança da Forja.');
-  if (c.versao !== 1) throw new Error(`Versão ${String(c.versao)} da cópia não suportada.`);
-  for (const k of ['exercicios', 'rotinas', 'sessoes', 'definicoes'] as const) {
+  if (c.versao !== 1 && c.versao !== 2) throw new Error(`Versão ${String(c.versao)} da cópia não suportada.`);
+  const chaves = ['exercicios', 'rotinas', 'sessoes', 'definicoes'] as const;
+  for (const k of c.versao === 2 ? [...chaves, 'cardio' as const] : chaves) {
     if (!Array.isArray(c[k])) throw new Error(`A cópia está incompleta: falta "${k}".`);
   }
-  return c as Copia;
+  return { ...c, versao: 2, cardio: c.cardio ?? [] } as Copia;
 }
 
 /** Substitui todos os dados pelos da cópia, numa só transação. */
 export async function restaurarCopia(c: Copia, base = db) {
-  await base.transaction('rw', [base.exercicios, base.rotinas, base.sessoes, base.definicoes], async () => {
-    await Promise.all([base.exercicios.clear(), base.rotinas.clear(), base.sessoes.clear(), base.definicoes.clear()]);
+  await base.transaction('rw', [base.exercicios, base.rotinas, base.sessoes, base.definicoes, base.cardio], async () => {
+    await Promise.all([base.exercicios.clear(), base.rotinas.clear(), base.sessoes.clear(), base.definicoes.clear(), base.cardio.clear()]);
     await base.exercicios.bulkAdd(c.exercicios);
     await base.rotinas.bulkAdd(c.rotinas);
     await base.sessoes.bulkAdd(c.sessoes);
     await base.definicoes.bulkAdd(c.definicoes);
+    await base.cardio.bulkAdd(c.cardio);
   });
 }
 
@@ -66,6 +72,25 @@ export function seriesEmCsv(c: Copia) {
         ]);
       }
     }
+  }
+  return linhas.map((l) => l.map(csvCampo).join(',')).join('\n');
+}
+
+/** Uma linha por Atividade de cardio. Distância sempre em km, duração em segundos e em h:mm:ss. */
+export function cardioEmCsv(c: Copia) {
+  const linhas = [['data', 'modalidade', 'duracao_seg', 'duracao', 'distancia_km', 'ritmo', 'fc_media', 'rpe', 'notas']];
+  for (const a of [...c.cardio].sort((x, y) => x.data - y.data)) {
+    linhas.push([
+      new Date(a.data).toISOString(),
+      modalidade(a.tipo).nome,
+      String(a.duracaoSeg),
+      fmtDuracao(a.duracaoSeg),
+      a.distanciaM == null ? '' : String(Math.round(a.distanciaM) / 1000),
+      ritmo(a)?.texto ?? '',
+      a.fcMedia == null ? '' : String(a.fcMedia),
+      a.rpe == null ? '' : String(a.rpe),
+      a.notas ?? '',
+    ]);
   }
   return linhas.map((l) => l.map(csvCampo).join(',')).join('\n');
 }

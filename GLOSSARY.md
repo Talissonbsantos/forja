@@ -62,6 +62,14 @@ _Evitar_: Score, pontuação
 Cada parte de um For Time com tempo parcial próprio; numa simulação Hyrox, cada 1 km de corrida e cada estação.
 _Evitar_: Split, segmento
 
+**Atividade de cardio**:
+Corrida, caminhada, bicicleta, remo, natação ou outra atividade contínua, registada à mão com duração e, se houver, distância, FC média, RPE e notas. Fica fora das Sessões.
+_Evitar_: Treino de cardio, corrida (como termo geral)
+
+**Ritmo**:
+Tempo por distância calculado de uma Atividade de cardio (min/km na corrida, /500 m no remo, /100 m na natação); na bicicleta e na elíptica mostra-se como velocidade (km/h).
+_Evitar_: Pace, velocidade (fora da bicicleta)
+
 **Série efetiva**:
 Série que conta para o volume semanal por músculo; exclui aquecimentos.
 _Evitar_: Série de trabalho, hard set
