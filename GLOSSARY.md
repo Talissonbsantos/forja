@@ -1,0 +1,75 @@
+# Forja
+
+App pessoal para planear, registar e acompanhar treinos de força, circuitos, cardio e desportos de combate.
+
+## Planeamento
+
+**Programa**:
+Plano de várias semanas orientado a um objetivo (ex.: 8 semanas de hipertrofia), composto por Rotinas.
+_Evitar_: Plano, plano de treino, ciclo
+
+**Rotina**:
+Modelo de um dia de treino, com os exercícios, blocos e séries alvo (ex.: "Push A").
+_Evitar_: Treino, template, ficha
+
+**Bloco**:
+Parte de uma Rotina com um formato próprio: Séries, Circuito/Rounds, AMRAP, EMOM, For Time ou Intervalos.
+_Evitar_: Secção, parte
+
+**Objetivo**:
+Finalidade de um Programa de força: Hipertrofia, Força, Potência ou Powerbuilding.
+_Evitar_: Meta, foco
+
+**Nível de treino**:
+Iniciante, Intermédio ou Avançado; determina o ritmo de progressão do Programa (por Sessão, por semana ou por blocos).
+_Evitar_: Experiência, grau
+
+**Fase de acumulação**:
+Período de um Programa com volume elevado que prepara uma fase mais intensa.
+_Evitar_: Volume (como objetivo)
+
+**Deload**:
+Semana ou Sessão de carga e volume reduzidos para recuperar, planeada ou sugerida por estagnação.
+_Evitar_: Descarga, semana leve
+
+**RPE alvo**:
+Esforço pretendido para uma Série da Rotina, numa escala de 1 a 10.
+_Evitar_: RIR, intensidade
+
+## Registo
+
+**Sessão**:
+O que foi feito de facto num dia, com cargas, repetições, tempos e rounds reais.
+_Evitar_: Treino, workout, log
+
+**Série**:
+Uma execução de um exercício, com carga, repetições e esforço (ex.: 80 kg × 8 @ RPE 8).
+_Evitar_: Set
+
+**Série efetiva**:
+Série que conta para o volume semanal por músculo; exclui aquecimentos.
+_Evitar_: Série de trabalho, hard set
+
+**1RM estimada**:
+Carga máxima para uma repetição, calculada a partir de uma Série com 10 repetições ou menos.
+_Evitar_: Máximo, e1RM
+
+## Biblioteca
+
+**Exercício**:
+Movimento da biblioteca, classificado por grupo muscular, equipamento e padrão de movimento.
+_Evitar_: Movimento
+
+**Drill**:
+Técnica ou exercício específico de uma modalidade de combate (Muay Thai, BJJ, boxe).
+_Evitar_: Técnica (quando ambíguo)
+
+## Atleta
+
+**Perfil do atleta**:
+Dados do atleta que mudam pouco: data de nascimento, altura, sexo, nível de treino, disponibilidade, equipamento e notas sobre lesões.
+_Evitar_: Anamnese, conta, utilizador
+
+**Medição corporal**:
+Registo datado dos valores da balança: peso, % de gordura, % de músculo esquelético, gordura visceral e metabolismo em repouso.
+_Evitar_: Avaliação, pesagem
