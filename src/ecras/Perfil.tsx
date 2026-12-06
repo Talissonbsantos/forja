@@ -1,3 +1,4 @@
+import { VERSAO } from '../atualizar';
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, DEFINICOES_PADRAO, type Definicoes } from '../db';
@@ -123,6 +124,7 @@ export function Perfil() {
         <section className="placa">
           <h2 className="subtitulo">Instalar no iPhone</h2>
           <span className="pequeno">No Safari, toca em Partilhar e depois em "Adicionar ao ecrã principal". Depois de instalada, a Forja funciona sem internet.</span>
+          <span className="lima pequeno">Versão {VERSAO}. Com rede, a Forja procura versões novas quando a abres e atualiza-se sozinha.</span>
         </section>
       </div>
     </div>
