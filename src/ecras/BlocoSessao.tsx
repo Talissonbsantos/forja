@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { db, novoId, type BlocoCardio, type BlocoCronometrado, type BlocoLista, type BlocoNaSessao, type Exercicio } from '../db';
+import { db, novoId, type BlocoCombate, type BlocoCardio, type BlocoCronometrado, type BlocoLista, type BlocoNaSessao, type Exercicio } from '../db';
 import { corTempera, fmtRpe, nomeDoExercicio } from '../logica';
 import {
   comecar,
@@ -28,6 +28,9 @@ import {
 } from '../circuitos';
 import { bip, prepararSom } from '../som';
 import { distanciaParaCampo, fmtDistancia, lerDistancia, modalidade } from '../cardio';
+import { combateDoBloco, duracaoPrevistaSeg as duracaoPrevistaRondas, estadoTemporizador, fecharTemporizador, nomeDoDrill } from '../combate';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { RelogioRondas, useSinaisRondas } from './RelogioRondas';
 
 const ESCALA = [6, 7, 8, 8.5, 9, 10];
 const NOMES_FASE = { parado: '', preparar: 'Prepara', trabalho: 'Trabalho', descanso: 'Descanso', fim: 'Fim' };
@@ -61,6 +64,7 @@ export function BlocoSessao(props: PropsBloco) {
   const p = props.resultado.plano;
   if (p.formato === 'lista') return <ListaSessao {...props} plano={p} />;
   if (p.formato === 'cardio') return <CardioSessao {...props} plano={p} />;
+  if (p.formato === 'combate') return <CombateSessao {...props} plano={p} />;
   return <CronometradoSessao {...props} plano={p} />;
 }
 
@@ -416,6 +420,100 @@ function CardioSessao(props: PropsBloco & { plano: BlocoCardio }) {
         )}
         {r.fim != null && (
           <button className="botao botao-principal" onClick={guardar}>{r.cardioId ? 'Guardar alterações' : 'Guardar no Cardio'}</button>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Rondas de combate dentro do dia: temporizador com bips; no fim guarda também no registo de combate. */
+function CombateSessao(props: PropsBloco & { plano: BlocoCombate }) {
+  const { resultado: r, plano: b, agora } = props;
+  const drills = useLiveQuery(() => db.drills.toArray()) ?? [];
+  const aCorrer = r.inicio != null && r.fim == null;
+  const pausado = r.pausadoEm != null;
+  const { estado } = estadoTemporizador(r, b, agora);
+  const [duracao, setDuracao] = useState<string | null>(null);
+  useSinaisRondas(estado, b.rondaSeg, pausado);
+
+  // Depois de registado, cada alteração (rondas, duração, RPE, notas) atualiza também o registo de combate.
+  const atualizar = (x: BlocoNaSessao) => {
+    props.aoMudar(x);
+    if (x.combateId) db.combate.put(combateDoBloco(x, b, x.combateId, Date.now()));
+  };
+
+  const registar = (x: BlocoNaSessao) => atualizar({ ...x, fim: x.fim ?? Date.now(), combateId: x.combateId ?? novoId() });
+
+  const fechar = (porTempo: boolean) => {
+    const f = fecharTemporizador(r, b, Date.now(), porTempo);
+    registar({ ...r, fim: f.fim, pausadoEm: undefined, rondas: f.rondas, duracaoSeg: f.duracaoSeg });
+  };
+
+  // A última ronda acabou.
+  useEffect(() => {
+    if (estado.fase === 'fim' && aCorrer) fechar(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estado.fase, aCorrer]);
+
+  return (
+    <>
+      <div className="sessao-series" style={{ gap: 10 }}>
+        <span className="lima" style={{ fontSize: '0.9375rem' }}>{resumoPlano(b)}</span>
+        {aCorrer && <RelogioRondas estado={estado} cfg={b} pausado={pausado} />}
+        {r.fim != null && (
+          <div className="placa" style={{ gap: 4, alignItems: 'center' }}>
+            <span className="lima pequeno">Feito</span>
+            <span className="num" style={{ fontSize: '2rem', fontWeight: 800 }}>{r.rondas ?? 0} {r.rondas === 1 ? 'ronda' : 'rondas'}, {fmtTempo(r.duracaoSeg ?? 0)}</span>
+          </div>
+        )}
+        {(b.drills?.length ?? 0) > 0 && (
+          <div className="pilha" style={{ gap: 4 }}>
+            <span className="lima pequeno">Drills</span>
+            <div className="fichas">{b.drills!.map((id) => <span key={id} className="ficha">{nomeDoDrill(drills, id)}</span>)}</div>
+          </div>
+        )}
+        {b.notas && <span className="lima pequeno">{b.notas}</span>}
+        {r.fim != null && (
+          <>
+            <div className="grelha-campos">
+              <Passador rotulo="Rondas feitas" valor={r.rondas ?? 0} aoMudar={(v) => atualizar({ ...r, rondas: v })} />
+              <label className="campo">Duração (m:ss)
+                <input inputMode="numeric" value={duracao ?? fmtTempo(r.duracaoSeg ?? 0)} onChange={(e) => setDuracao(e.target.value)}
+                  onBlur={() => { const v = duracao == null ? null : lerTempo(duracao); if (v != null) atualizar({ ...r, duracaoSeg: v }); setDuracao(null); }} />
+              </label>
+            </div>
+            <div className="escala-rpe" role="group" aria-label="RPE (opcional)">
+              {ESCALA.map((v) => {
+                const cor = corTempera(v)!;
+                const on = r.rpe === v;
+                return (
+                  <button key={v} aria-pressed={on} aria-label={`RPE ${fmtRpe(v)}`} onClick={() => atualizar({ ...r, rpe: on ? undefined : v })} style={on ? { background: cor.fundo, color: cor.texto } : undefined}>
+                    {fmtRpe(v)}
+                  </button>
+                );
+              })}
+            </div>
+            <label className="campo">Notas
+              <input value={r.notas ?? ''} placeholder="Ex.: parceiro, o que trabalhar a seguir" onChange={(e) => atualizar({ ...r, notas: e.target.value })} />
+            </label>
+          </>
+        )}
+      </div>
+      <div className="controlos">
+        {r.inicio == null && (
+          <div className="linha">
+            <button className="botao" style={{ flex: 1, background: 'var(--aco)' }} onClick={() => registar({ ...r, inicio: Date.now(), rondas: b.rondas, duracaoSeg: duracaoPrevistaRondas(b) })}>Registar sem temporizador</button>
+            <button className="botao botao-principal" style={{ flex: 1 }} onClick={() => { prepararSom(); props.aoMudar(comecar(r, Date.now())); }}>Começar</button>
+          </div>
+        )}
+        {aCorrer && (
+          <div className="linha">
+            <button className="botao" style={{ flex: 1, background: 'var(--aco)' }} onClick={() => props.aoMudar(pausar(r, Date.now()))}>{pausado ? 'Retomar' : 'Pausar'}</button>
+            <button className="botao" style={{ flex: 1, background: 'var(--aco)' }} onClick={() => fechar(false)}>Terminar</button>
+          </div>
+        )}
+        {r.fim != null && (
+          <div className="aviso" style={{ textAlign: 'center', fontWeight: 600 }}>Registado no Combate. Passa ao seguinte com a seta ›</div>
         )}
       </div>
     </>

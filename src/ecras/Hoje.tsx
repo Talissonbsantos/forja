@@ -36,7 +36,8 @@ export function Hoje(props: {
   const rotinas = useLiveQuery(() => db.rotinas.toArray());
   const sessoes = useLiveQuery(() => db.sessoes.toArray());
   const cardio = useLiveQuery(() => db.cardio.toArray());
-  if (!rotinas || !sessoes || !cardio) return null;
+  const combate = useLiveQuery(() => db.combate.toArray());
+  if (!rotinas || !sessoes || !cardio || !combate) return null;
 
   const terminadas = sessoes.filter((s) => s.fim).sort((a, b) => b.inicio - a.inicio);
   const sugerida = sugestao(rotinas, sessoes);
@@ -94,13 +95,14 @@ export function Hoje(props: {
               const fimDia = dia.getTime() + 86400000;
               const doDia = terminadas.filter((s) => s.inicio >= dia.getTime() && s.inicio < fimDia);
               const cardioDia = cardio.filter((c) => c.data >= dia.getTime() && c.data < fimDia);
-              const rpe = (doDia.length ? rpeMedio(doDia[0]) : undefined) ?? cardioDia.find((c) => c.rpe != null)?.rpe;
+              const combateDia = combate.filter((c) => c.data >= dia.getTime() && c.data < fimDia);
+              const rpe = (doDia.length ? rpeMedio(doDia[0]) : undefined) ?? [...combateDia, ...cardioDia].find((c) => c.rpe != null)?.rpe;
               const cor = corTempera(rpe);
               const eHoje = dia.toDateString() === hoje.toDateString();
               return (
                 <div key={i} className="pilha" style={{ gap: 6, alignItems: 'center' }}>
                   <span style={eHoje ? { color: 'var(--grafite)', fontWeight: 700 } : undefined}>{letra}</span>
-                  {doDia.length || cardioDia.length ? (
+                  {doDia.length || cardioDia.length || combateDia.length ? (
                     <span className="dia" style={cor ? { background: cor.fundo, color: cor.texto } : { background: 'var(--aco-linha)' }}>
                       {rpe != null ? fmtRpe(rpe) : '✓'}
                     </span>
@@ -111,7 +113,7 @@ export function Hoje(props: {
               );
             })}
           </div>
-          <span className="lima pequeno">Cada quadrado mostra o RPE médio da Sessão ou o RPE do cardio.</span>
+          <span className="lima pequeno">Cada quadrado mostra o RPE médio da Sessão, ou o RPE do combate ou do cardio.</span>
         </section>
 
         {terminadas.length > 0 && (

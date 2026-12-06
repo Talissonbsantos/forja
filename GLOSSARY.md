@@ -28,6 +28,10 @@ _Evitar_: Checklist
 Atividade de cardio planeada dentro de uma Rotina; o que se faz fica também no registo de cardio.
 _Evitar_: Cardio solto (quando dentro da Rotina)
 
+**Bloco de combate**:
+Rondas de uma arte marcial planeadas dentro de uma Rotina (modalidade, tipo, rondas, duração da ronda, descanso e Drills); na Sessão usa o Temporizador de rondas e o que se faz fica também no registo de combate.
+_Evitar_: Treino de combate (quando dentro da Rotina)
+
 **Bloco cronometrado**:
 Bloco com relógio (Circuito, AMRAP, EMOM, For Time ou Intervalos), feito de Exercícios com uma quantidade por ronda (repetições, metros, calorias ou segundos).
 _Evitar_: WOD, metcon (como termo da app)
@@ -77,6 +81,18 @@ _Evitar_: Split, segmento
 **Atividade de cardio**:
 Corrida, caminhada, bicicleta, remo, natação ou outra atividade contínua, registada à mão com duração e, se houver, distância, FC média, RPE e notas. Fica fora das Sessões.
 _Evitar_: Treino de cardio, corrida (como termo geral)
+
+**Sessão de combate**:
+Treino de Muay Thai, BJJ, boxe ou kickboxing, registado com modalidade, tipo de sessão, duração e, se houver, rondas, Drills, RPE e notas. Fica fora das Sessões de força, como o cardio.
+_Evitar_: Treino, aula (como termo geral), luta
+
+**Tipo de sessão de combate**:
+O que se fez na Sessão de combate: Aula completa, Técnica, Drilling, Posicional, Rolo, Sombra, Saco, Manoplas e paos, Clinch, Sparring, Condicionamento ou Competição; cada modalidade mostra só os seus.
+_Evitar_: Categoria, formato
+
+**Temporizador de rondas**:
+Relógio de rondas com duração e descanso configuráveis, contagem inicial e bips no início e fim de cada ronda e a 10 s do fim.
+_Evitar_: Timer, cronómetro de boxe
 
 **Ritmo**:
 Tempo por distância calculado de uma Atividade de cardio (min/km na corrida, /500 m no remo, /100 m na natação); na bicicleta e na elíptica mostra-se como velocidade (km/h).

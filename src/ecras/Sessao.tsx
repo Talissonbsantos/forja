@@ -15,7 +15,7 @@ const CURTOS: Record<TipoSerie, string> = { aquecimento: 'Aquec.', normal: 'Norm
 const largura = (t: string) => `${Math.max(1, t.length) * 0.78 + 0.1}em`;
 
 /** Mantém o ecrã ligado durante a Sessão, quando o iPhone o permite. */
-function useEcraLigado() {
+export function useEcraLigado() {
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
     const pedir = async () => {
@@ -35,7 +35,7 @@ function useEcraLigado() {
   }, []);
 }
 
-function useAgora(ativo: boolean) {
+export function useAgora(ativo: boolean) {
   const [agora, setAgora] = useState(Date.now());
   useEffect(() => {
     if (!ativo) return;
@@ -183,7 +183,7 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
           const s = structuredClone(sessao);
           const unidade = unidadePadrao(e);
           const plano = s.blocos![escolherBloco].plano;
-          if (plano.formato !== 'cardio') plano.itens.push({ exercicioId: e.id, unidade, quantidade: unidade === 'm' ? 500 : unidade === 's' ? 30 : 10 });
+          if ('itens' in plano) plano.itens.push({ exercicioId: e.id, unidade, quantidade: unidade === 'm' ? 500 : unidade === 's' ? 30 : 10 });
           await guardar(s);
           setEscolherBloco(null);
         }}

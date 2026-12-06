@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { EXERCICIOS_BASE } from './biblioteca';
+import { DRILLS_BASE } from './drills';
 
 // Vocabulário: ver GLOSSARY.md (Programa, Rotina, Bloco, Sessão, Série, Exercício).
 
@@ -41,7 +42,7 @@ export interface BlocoSeries {
 
 /** Formatos de Bloco com relógio (circuitos, CrossFit, Hyrox). */
 export type FormatoCronometrado = 'circuito' | 'amrap' | 'emom' | 'fortime' | 'intervalos';
-export type FormatoBloco = 'series' | FormatoCronometrado | 'lista' | 'cardio';
+export type FormatoBloco = 'series' | FormatoCronometrado | 'lista' | 'cardio' | 'combate';
 
 /** Unidade da quantidade de um Exercício num Bloco cronometrado. */
 export type Unidade = 'reps' | 'm' | 'cal' | 's';
@@ -105,8 +106,23 @@ export interface BlocoCardio {
   notas?: string;
 }
 
+/** Rondas de arte marcial dentro do dia, com temporizador; o que se faz fica também no registo de combate. */
+export interface BlocoCombate {
+  id: string;
+  formato: 'combate';
+  parte?: Parte;
+  modalidade: ModalidadeCombate;
+  tipo: TipoCombate;
+  rondas: number;
+  rondaSeg: number;
+  descansoSeg: number;
+  /** Drills a trabalhar (ids da biblioteca). */
+  drills?: string[];
+  notas?: string;
+}
+
 /** Blocos que na Sessão têm resultado próprio (todos menos os de Séries). */
-export type PlanoBloco = BlocoCronometrado | BlocoLista | BlocoCardio;
+export type PlanoBloco = BlocoCronometrado | BlocoLista | BlocoCardio | BlocoCombate;
 
 export type Bloco = BlocoSeries | PlanoBloco;
 
@@ -163,6 +179,8 @@ export interface BlocoNaSessao {
   duracaoSeg?: number;
   distanciaM?: number;
   cardioId?: string;
+  /** Combate: a Sessão de combate criada a partir deste Bloco. */
+  combateId?: string;
 }
 
 export interface Sessao {
@@ -193,6 +211,51 @@ export interface Cardio {
   notas?: string;
 }
 
+// ── Artes marciais (passo 5) ─────────────────────────────────────────────
+
+export type ModalidadeCombate = 'muaythai' | 'bjj' | 'boxe' | 'kickboxing' | 'outra';
+
+/** Tipo de sessão de combate (ver src/combate.ts para nomes e modalidades de cada um). */
+export type TipoCombate =
+  | 'tecnica'
+  | 'drilling'
+  | 'sombra'
+  | 'saco'
+  | 'manoplas'
+  | 'clinch'
+  | 'sparring'
+  | 'posicional'
+  | 'rolo'
+  | 'condicionamento'
+  | 'aula'
+  | 'competicao';
+
+/** Técnica ou exercício específico de uma modalidade de combate (sem vídeos). */
+export interface Drill {
+  id: string;
+  nome: string;
+  modalidade: ModalidadeCombate;
+  categoria: string;
+  personalizado?: boolean;
+}
+
+/** Sessão de combate: treino de Muay Thai, BJJ, boxe… Fica fora das Sessões de força, como o cardio. */
+export interface Combate {
+  id: string;
+  modalidade: ModalidadeCombate;
+  tipo: TipoCombate;
+  /** Quando começou. */
+  data: number;
+  duracaoSeg: number;
+  /** Rondas feitas (opcional numa aula sem rondas). */
+  rondas?: number;
+  rondaSeg?: number;
+  descansoSeg?: number;
+  drills?: string[];
+  rpe?: number;
+  notas?: string;
+}
+
 export interface Definicoes {
   id: 'definicoes';
   temporizador: boolean;
@@ -214,6 +277,8 @@ export class ForjaDB extends Dexie {
   sessoes!: EntityTable<Sessao, 'id'>;
   definicoes!: EntityTable<Definicoes, 'id'>;
   cardio!: EntityTable<Cardio, 'id'>;
+  combate!: EntityTable<Combate, 'id'>;
+  drills!: EntityTable<Drill, 'id'>;
 
   constructor(nome = 'forja') {
     super(nome);
@@ -237,8 +302,13 @@ export class ForjaDB extends Dexie {
       const existentes = new Set(await tabela.toCollection().primaryKeys());
       await tabela.bulkAdd(EXERCICIOS_BASE.filter((e) => !existentes.has(e.id)));
     });
+    // Passo 5: artes marciais (Sessões de combate e biblioteca de Drills).
+    this.version(5)
+      .stores({ combate: 'id, data, modalidade', drills: 'id, nome, modalidade' })
+      .upgrade((tx) => tx.table('drills').bulkAdd(DRILLS_BASE));
     this.on('populate', (tx) => {
       tx.table('exercicios').bulkAdd(EXERCICIOS_BASE);
+      tx.table('drills').bulkAdd(DRILLS_BASE);
       tx.table('definicoes').add(DEFINICOES_PADRAO);
     });
   }
