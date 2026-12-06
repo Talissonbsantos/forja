@@ -28,16 +28,20 @@ export interface ExercicioNaRotina {
   descansoSeg: number;
 }
 
+/** Parte de uma Rotina: o dia de treino vai do aquecimento ao final (ex.: cardio, retorno à calma). */
+export type Parte = 'aquecimento' | 'principal' | 'final';
+
 /** Bloco de Séries. Com mais de um Exercício é um superset. */
 export interface BlocoSeries {
   id: string;
   formato: 'series';
+  parte?: Parte;
   exercicios: ExercicioNaRotina[];
 }
 
 /** Formatos de Bloco com relógio (circuitos, CrossFit, Hyrox). */
 export type FormatoCronometrado = 'circuito' | 'amrap' | 'emom' | 'fortime' | 'intervalos';
-export type FormatoBloco = 'series' | FormatoCronometrado;
+export type FormatoBloco = 'series' | FormatoCronometrado | 'lista' | 'cardio';
 
 /** Unidade da quantidade de um Exercício num Bloco cronometrado. */
 export type Unidade = 'reps' | 'm' | 'cal' | 's';
@@ -61,6 +65,7 @@ export interface ItemBloco {
 export interface BlocoCronometrado {
   id: string;
   formato: FormatoCronometrado;
+  parte?: Parte;
   nome?: string;
   itens: ItemBloco[];
   rondas: number;
@@ -80,7 +85,30 @@ export interface BlocoCronometrado {
 
 export type DivisaoHyrox = 'open-m' | 'open-f' | 'pro-m' | 'pro-f';
 
-export type Bloco = BlocoSeries | BlocoCronometrado;
+/** Lista de exercícios a marcar como feitos, com tempo ou reps (mobilidade, aquecimento articular, alongamentos). */
+export interface BlocoLista {
+  id: string;
+  formato: 'lista';
+  parte?: Parte;
+  nome?: string;
+  itens: ItemBloco[];
+}
+
+/** Atividade de cardio planeada dentro do dia; o que se faz fica também no registo de cardio. */
+export interface BlocoCardio {
+  id: string;
+  formato: 'cardio';
+  parte?: Parte;
+  tipo: TipoCardio;
+  duracaoSeg?: number;
+  distanciaM?: number;
+  notas?: string;
+}
+
+/** Blocos que na Sessão têm resultado próprio (todos menos os de Séries). */
+export type PlanoBloco = BlocoCronometrado | BlocoLista | BlocoCardio;
+
+export type Bloco = BlocoSeries | PlanoBloco;
 
 export interface Rotina {
   id: string;
@@ -103,12 +131,13 @@ export interface ExercicioNaSessao {
   alvo?: SerieAlvo[];
   descansoSeg: number;
   series: Serie[];
+  parte?: Parte;
 }
 
 /** Resultado de um Bloco cronometrado numa Sessão. */
 export interface BlocoNaSessao {
   /** Cópia do Bloco da Rotina (ou criado na Sessão), para o resultado não mudar se a Rotina mudar. */
-  plano: BlocoCronometrado;
+  plano: PlanoBloco;
   /** Quantos Exercícios de Séries da Sessão vêm antes deste Bloco (ordem da Rotina). */
   depoisDe: number;
   /** Momento em que o relógio arrancou (já sem a contagem de preparação). */
@@ -128,6 +157,12 @@ export interface BlocoNaSessao {
   terminado?: boolean;
   rpe?: number;
   notas?: string;
+  /** Lista: que itens já foram feitos. */
+  feitos?: boolean[];
+  /** Cardio: o que se fez e a Atividade de cardio criada a partir disso. */
+  duracaoSeg?: number;
+  distanciaM?: number;
+  cardioId?: string;
 }
 
 export interface Sessao {
@@ -196,6 +231,12 @@ export class ForjaDB extends Dexie {
     });
     // Passo 4: registo de cardio.
     this.version(3).stores({ cardio: 'id, data, tipo' });
+    // Passo 3b: exercícios de mobilidade novos na biblioteca base.
+    this.version(4).upgrade(async (tx) => {
+      const tabela = tx.table('exercicios');
+      const existentes = new Set(await tabela.toCollection().primaryKeys());
+      await tabela.bulkAdd(EXERCICIOS_BASE.filter((e) => !existentes.has(e.id)));
+    });
     this.on('populate', (tx) => {
       tx.table('exercicios').bulkAdd(EXERCICIOS_BASE);
       tx.table('definicoes').add(DEFINICOES_PADRAO);

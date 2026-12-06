@@ -6,7 +6,11 @@ import {
   comecar,
   decorrido,
   descansoCircuito,
+  fmtItem,
   fmtTempo,
+  nomeDoBloco,
+  ordenarPorParte,
+  resumoPlano,
   itemDaRonda,
   lerTempo,
   limparSessao,
@@ -113,7 +117,7 @@ describe('registo de resultados', () => {
     const r = comecar({ plano: bloco({ formato: 'amrap', duracaoSeg: 60 }), depoisDe: 2 }, 1000);
     expect(r.inicio).toBe(6000);
     expect(r.depoisDe).toBe(2);
-    expect(relogio(r.plano, decorrido(r, 1000)).fase).toBe('preparar');
+    expect(relogio(r.plano as BlocoCronometrado, decorrido(r, 1000)).fase).toBe('preparar');
   });
 
   it('AMRAP: conta rondas e soma reps a mais', () => {
@@ -216,7 +220,7 @@ describe('Blocos na Sessão', () => {
     const s = sessaoDeRotina(rotina);
     s.exercicios[0].series.push({ tipo: 'normal', kg: 100, reps: 5, feitaEm: 0 });
     s.exercicios[2].series.push({ tipo: 'normal', kg: 80, reps: 8, feitaEm: 0 });
-    s.blocos![1] = terminar({ ...aCorrer(s.blocos![1].plano), depoisDe: 3 }, 1e6, true);
+    s.blocos![1] = terminar({ ...aCorrer(s.blocos![1].plano as BlocoCronometrado), depoisDe: 3 }, 1e6, true);
     const limpa = limparSessao(s);
     expect(limpa.exercicios.map((e) => e.exercicioId)).toEqual(['agachamento-com-barra', 'supino-com-barra']);
     expect(limpa.blocos).toHaveLength(1);
@@ -320,5 +324,45 @@ describe('séries de Tabata e exercício por ronda', () => {
     expect(itemDaRonda(tabata, 3)).toBe(0);
     expect(itemDaRonda({ ...tabata, alternar: false }, 2)).toBeNull();
     expect(itemDaRonda(bloco({ formato: 'amrap', alternar: true }), 1)).toBeNull();
+  });
+});
+
+describe('Rotina por partes', () => {
+  it('ordena os Blocos por parte do dia, mantendo a ordem dentro de cada parte', () => {
+    const b = (id: string, parte?: 'aquecimento' | 'principal' | 'final') => ({ id, parte });
+    expect(ordenarPorParte([b('c', 'final'), b('p1'), b('a', 'aquecimento'), b('p2', 'principal')]).map((x) => x.id)).toEqual(['a', 'p1', 'p2', 'c']);
+  });
+
+  it('leva mobilidade, séries, Tabata e cardio para a Sessão pela ordem do dia', () => {
+    const rotina: Rotina = {
+      id: 'r',
+      nome: 'Dia completo',
+      criadaEm: 0,
+      blocos: [
+        { id: 'mob', formato: 'lista', parte: 'aquecimento', itens: [{ exercicioId: 'gato-camelo', quantidade: 30, unidade: 's' }] },
+        { id: 's', formato: 'series', parte: 'principal', exercicios: [{ exercicioId: 'agachamento-com-barra', descansoSeg: 120, series: [] }] },
+        { ...novoBloco('intervalos'), id: 'tab', parte: 'principal' },
+        { id: 'run', formato: 'cardio', parte: 'final', tipo: 'corrida', duracaoSeg: 1200 },
+      ],
+    };
+    const s = sessaoDeRotina(rotina);
+    expect(s.exercicios[0].parte).toBe('principal');
+    expect(passosDaSessao(s).map((p) => (p.tipo === 'bloco' ? s.blocos![p.i].plano.id : 'ex'))).toEqual(['mob', 'ex', 'tab', 'run']);
+    expect(nomeDoBloco(s.blocos![1].plano)).toBe('Tabata');
+    expect(nomeDoBloco(s.blocos![2].plano)).toBe('Corrida');
+    expect(resumoPlano(s.blocos![2].plano)).toBe('20:00');
+  });
+
+  it('mobilidade e cardio terminam sem pontuação de relógio', () => {
+    const lista: BlocoNaSessao = { plano: { id: 'l', formato: 'lista', itens: [] }, depoisDe: 0, inicio: 0 };
+    const fim = terminar(lista, 5000);
+    expect(fim.fim).toBe(5000);
+    expect(pontuacao(fim)).toBeNull();
+    expect(trocoAtual(fim)).toBeNull();
+  });
+
+  it('mostra só o nome quando o exercício não tem quantidade (Tabata)', () => {
+    expect(fmtItem({ exercicioId: 'burpee', quantidade: 0, unidade: 's' }, 'Burpee')).toBe('Burpee');
+    expect(fmtItem({ exercicioId: 'gato-camelo', quantidade: 30, unidade: 's' }, 'Gato-camelo')).toBe('30 s Gato-camelo');
   });
 });

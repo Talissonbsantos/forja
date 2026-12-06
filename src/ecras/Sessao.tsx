@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, DEFINICOES_PADRAO, type BlocoNaSessao, type FormatoCronometrado, type Serie, type Sessao, type TipoSerie } from '../db';
-import { DESCRICAO_FORMATO, limparSessao, melhorAnterior, NOMES_FORMATO, nomeDoBloco, novoBloco, passosDaSessao, resultadosAnteriores, temRegisto, unidadePadrao } from '../circuitos';
+import { PARTES, parteDe, DESCRICAO_FORMATO, limparSessao, melhorAnterior, NOMES_FORMATO, nomeDoBloco, novoBloco, passosDaSessao, resultadosAnteriores, temRegisto, unidadePadrao } from '../circuitos';
 import { BlocoSessao } from './BlocoSessao';
 import { corTempera, duracao, fmtAlvo, fmtKg, fmtRpe, nomeDoExercicio, proposta, ultimaVez } from '../logica';
 import { historicoExercicio, sugerirProgressao } from '../progresso';
@@ -76,6 +76,9 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
   const ie = passo?.tipo === 'exercicio' ? passo.i : -1;
   const atual = ie >= 0 ? sessao.exercicios[ie] : undefined;
   const blocoAtual = passo?.tipo === 'bloco' ? sessao.blocos![passo.i] : undefined;
+  const parteDoPasso = (p: (typeof passos)[number]) => parteDe(p.tipo === 'bloco' ? sessao.blocos![p.i].plano : sessao.exercicios[p.i]);
+  const parteAtual = passo ? parteDoPasso(passo) : 'principal';
+  const partesNaSessao = new Set(passos.map(parteDoPasso)).size;
   const exercicio = exercicios?.find((e) => e.id === atual?.exercicioId);
   const anterior = atual && historico ? ultimaVez(historico, atual.exercicioId, sessao.id) : null;
   const salto = (exercicio && definicoes.saltos[exercicio.equipamento]) || 2.5;
@@ -179,7 +182,8 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
         aoEscolher={async (e) => {
           const s = structuredClone(sessao);
           const unidade = unidadePadrao(e);
-          s.blocos![escolherBloco].plano.itens.push({ exercicioId: e.id, unidade, quantidade: unidade === 'm' ? 500 : 10 });
+          const plano = s.blocos![escolherBloco].plano;
+          if (plano.formato !== 'cardio') plano.itens.push({ exercicioId: e.id, unidade, quantidade: unidade === 'm' ? 500 : unidade === 's' ? 30 : 10 });
           await guardar(s);
           setEscolherBloco(null);
         }}
@@ -232,7 +236,8 @@ export function EcraSessao(props: { sessao: Sessao; aoMinimizar: () => void; aoT
 
         {passo ? (
           <>
-            <div className="linha entre" style={{ marginTop: 8 }}>
+            {partesNaSessao > 1 && <span className="etiqueta-parte" style={{ marginTop: 8 }}>{PARTES.find((x) => x.id === parteAtual)?.nome}</span>}
+            <div className="linha entre" style={{ marginTop: partesNaSessao > 1 ? 0 : 8 }}>
               <button className="botao botao-icone" aria-label="Passo anterior" disabled={indice === 0} onClick={() => { setIndice(indice - 1); setEditando(null); }}><IconeVoltar /></button>
               <h1 className="largo" style={{ fontSize: '1.5rem', fontWeight: 700, textAlign: 'center', flex: 1 }}>
                 {blocoAtual ? nomeDoBloco(blocoAtual.plano) : exercicio?.nome ?? nomeDoExercicio(exercicios, atual!.exercicioId)}

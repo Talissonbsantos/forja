@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type DivisaoHyrox } from '../db';
 import { iniciarSessao } from '../acoes';
-import { eCronometrado, NOMES_DIVISAO, nomeDoBloco, resumoFormato, rotinaHyrox } from '../circuitos';
+import { NOMES_DIVISAO, nomeDoBloco, resumoPlano, rotinaHyrox } from '../circuitos';
 
 export function Rotinas(props: { aoEditar: (id: string) => void; aoAbrirSessao: () => void }) {
   const rotinas = useLiveQuery(() => db.rotinas.orderBy('nome').toArray());
@@ -23,7 +23,7 @@ export function Rotinas(props: { aoEditar: (id: string) => void; aoAbrirSessao: 
         )}
         {rotinas.map((r) => {
           const texto = r.blocos
-            .map((b) => (eCronometrado(b) ? `${nomeDoBloco(b)} (${resumoFormato(b)})` : b.exercicios.map((e) => nomes.get(e.exercicioId) ?? '?').join(', ')))
+            .map((b) => (b.formato !== 'series' ? `${nomeDoBloco(b)} (${resumoPlano(b)})` : b.exercicios.map((e) => nomes.get(e.exercicioId) ?? '?').join(', ')))
             .filter(Boolean)
             .join(', ');
           return (

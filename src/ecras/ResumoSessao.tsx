@@ -4,7 +4,8 @@ import { db } from '../db';
 import { contarSeries, corTempera, duracao, fmtKg, fmtRpe, nomeDoExercicio, rotinaDeSessao, volumeSessao } from '../logica';
 import { fmtRecorde, NOMES_RECORDE, recordesDaSessao } from '../progresso';
 import { IconeFechar } from '../Icones';
-import { fmtItem, fmtTempo, melhorAnterior, nomeDoBloco, passosDaSessao, pontuacao, resultadosAnteriores, resumoFormato, totaisHyrox, trocosDoResultado } from '../circuitos';
+import { fmtDistancia } from '../cardio';
+import { fmtItem, fmtTempo, melhorAnterior, nomeDoBloco, passosDaSessao, pontuacao, resultadosAnteriores, resumoPlano, totaisHyrox, trocosDoResultado } from '../circuitos';
 
 export function ResumoSessao(props: { sessaoId: string; aoFechar: () => void }) {
   const sessao = useLiveQuery(() => db.sessoes.get(props.sessaoId), [props.sessaoId]);
@@ -55,15 +56,18 @@ export function ResumoSessao(props: { sessaoId: string; aoFechar: () => void }) 
               <div key={`b${passo.i}`} className="placa" style={{ gap: 8 }}>
                 <div className="linha entre">
                   <strong>{nomeDoBloco(r.plano)}</strong>
-                  <span className="lima pequeno">{resumoFormato(r.plano)}</span>
+                  <span className="lima pequeno">{resumoPlano(r.plano)}</span>
                 </div>
                 <div className="linha entre" style={{ flexWrap: 'wrap', gap: 6 }}>
-                  <span className="num" style={{ fontSize: '1.5rem', fontWeight: 800 }}>{p?.texto ?? 'Por terminar'}</span>
+                  <span className="num" style={{ fontSize: '1.5rem', fontWeight: 800 }}>{
+                    r.plano.formato === 'cardio' ? (r.duracaoSeg ? `${fmtTempo(r.duracaoSeg)}${r.distanciaM ? `, ${fmtDistancia(r.distanciaM, r.plano.tipo)}` : ''}` : 'Por registar') :
+                    r.plano.formato === 'lista' ? `${(r.feitos ?? []).filter(Boolean).length} de ${r.plano.itens.length} feitos` :
+                    p?.texto ?? 'Por terminar'}</span>
                   {r.rpe != null && cor && <span style={{ background: cor.fundo, color: cor.texto, borderRadius: 8, padding: '2px 10px', fontWeight: 800 }}>RPE {fmtRpe(r.rpe)}</span>}
                 </div>
                 {recorde && <span className="selo-recorde" style={{ alignSelf: 'flex-start' }}>Melhor resultado neste Bloco</span>}
                 {!recorde && melhor && <span className="lima pequeno">O teu melhor: {melhor.pontuacao.texto}</span>}
-                {r.plano.hyrox && trocos.length > 0 && (() => {
+                {r.plano.formato === 'fortime' && r.plano.hyrox && trocos.length > 0 && (() => {
                   const tot = totaisHyrox(trocos);
                   return <span className="lima pequeno">Corrida {fmtTempo(tot.corrida)}, estações e transições {fmtTempo(tot.estacoes)}</span>;
                 })()}
@@ -72,14 +76,14 @@ export function ResumoSessao(props: { sessaoId: string; aoFechar: () => void }) 
                     <tbody>
                       {trocos.map((x, j) => (
                         <tr key={j}>
-                          <td>{fmtItem(r.plano.itens[j % r.plano.itens.length], nomeDoExercicio(exercicios, x.exercicioId))}</td>
+                          <td>{nomeDoExercicio(exercicios, x.exercicioId)}</td>
                           <td className="num">{fmtTempo(x.seg)}{x.melhor != null && <span className="lima" style={{ fontWeight: 400 }}> ({x.seg <= x.melhor ? 'melhor' : `+${Math.round(x.seg - x.melhor)} s`})</span>}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 ) : (
-                  r.plano.itens.map((it, j) => <span key={j} className="pequeno">{fmtItem(it, nomeDoExercicio(exercicios, it.exercicioId))}</span>)
+                  r.plano.formato !== 'cardio' && r.plano.itens.filter((it) => it.exercicioId).map((it, j) => <span key={j} className="pequeno">{fmtItem(it, nomeDoExercicio(exercicios, it.exercicioId))}</span>)
                 )}
                 {r.notas && <span className="lima pequeno">{r.notas}</span>}
               </div>

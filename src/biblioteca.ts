@@ -15,6 +15,7 @@ const CO = 'Core';
 const TR = 'Transporte';
 const OL = 'Olímpico';
 const CA = 'Cardio';
+const MO = 'Mobilidade';
 
 const LINHAS: Linha[] = [
   // Peito
@@ -195,6 +196,25 @@ const LINHAS: Linha[] = [
   ['Pull-up kipping', 'Dorsais', 'Peso corporal', PV],
   ['Toes to bar', 'Abdominais', 'Peso corporal', CO],
   ['Box jump over', 'Quadríceps', 'Peso corporal', AG],
+  // Mobilidade e aquecimento articular
+  ['Círculos de braços', 'Ombros', 'Peso corporal', MO],
+  ['Rotação de ombros com bastão', 'Ombros', 'Bastão', MO],
+  ['Deslizamentos na parede', 'Ombros', 'Peso corporal', MO],
+  ['Rotação torácica a 4 apoios', 'Costas', 'Peso corporal', MO],
+  ['Gato-camelo', 'Costas', 'Peso corporal', MO],
+  ['Círculos de anca', 'Glúteos', 'Peso corporal', MO],
+  ['Mobilidade de anca 90/90', 'Glúteos', 'Peso corporal', MO],
+  ['Abertura de anca (alongamento do maior do mundo)', 'Corpo inteiro', 'Peso corporal', MO],
+  ['Agachamento profundo com pausa', 'Quadríceps', 'Peso corporal', MO],
+  ['Balanços de perna', 'Glúteos', 'Peso corporal', MO],
+  ['Mobilidade de tornozelo ao joelho na parede', 'Gémeos', 'Peso corporal', MO],
+  ['Rotação de punhos e tornozelos', 'Corpo inteiro', 'Peso corporal', MO],
+  ['Rotação de pescoço', 'Corpo inteiro', 'Peso corporal', MO],
+  ['Alongamento de flexores da anca', 'Quadríceps', 'Peso corporal', MO],
+  ['Alongamento de posteriores', 'Posteriores', 'Peso corporal', MO],
+  ['Alongamento de peito na parede', 'Peito', 'Peso corporal', MO],
+  ['Postura da criança', 'Costas', 'Peso corporal', MO],
+  ['Rolo de espuma', 'Corpo inteiro', 'Rolo', MO],
 ];
 
 export const slug = (s: string) =>

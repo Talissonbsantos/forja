@@ -221,3 +221,17 @@ h1, h2, h3 { margin: 0; line-height: 1.1; }
 .totais { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .totais > div { display: flex; flex-direction: column; gap: 2px; }
 .totais .num { font-size: 1.5rem; font-weight: 800; white-space: nowrap; }
+.parte { gap: 12px; }
+.ronda { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.ronda .escolher { min-height: 48px; border-radius: 12px; border: 2px solid var(--aco-linha); background: var(--aco); text-align: left; padding: 0 12px; font-weight: 600; }
+.ronda .escolher.vazio { border-style: dashed; color: var(--acao); }
+.ronda input { width: 3.5em; min-height: 48px; border-radius: 12px; border: 2px solid var(--aco-linha); background: var(--aco-polido); text-align: center; font-weight: 700; }
+.grelha-lista { display: grid; grid-template-columns: minmax(0, 1fr) 4.2em 4.6em 44px; gap: 6px; align-items: center; }
+.grelha-lista input, .grelha-lista select { padding: 0 6px; min-width: 0; }
+.item-lista { min-height: 56px; border-radius: 12px; background: var(--aco-polido); display: flex; align-items: center; gap: 12px; padding: 6px 12px; font-weight: 600; border: none; width: 100%; text-align: left; }
+.item-lista .marca { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--aco-linha); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.item-lista.feito { color: var(--lima); }
+.item-lista.feito .marca { background: var(--acao); border-color: var(--acao); color: var(--sobre-acao); }
+.etiqueta-parte { font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--lima); text-align: center; }
+.grelha-serie.campo input, .grelha-serie.campo select { min-width: 0; width: 100%; padding: 0 8px; }
+.sessao-series .escala-rpe button { background: var(--aco-polido); }
