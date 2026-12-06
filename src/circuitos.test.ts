@@ -7,6 +7,7 @@ import {
   decorrido,
   descansoCircuito,
   fmtTempo,
+  itemDaRonda,
   lerTempo,
   limparSessao,
   marcar,
@@ -284,5 +285,40 @@ describe('migração da base de dados', () => {
     expect(await nova.exercicios.count()).toBe(EXERCICIOS_BASE.length + 1);
     nova.close();
     await Dexie.delete(nome);
+  });
+});
+
+describe('séries de Tabata e exercício por ronda', () => {
+  const tabata = bloco({ formato: 'intervalos', rondas: 8, trabalhoSeg: 20, descansoSeg: 10, series: 5, descansoSeriesSeg: 60, alternar: true });
+
+  it('repete o Tabata com descanso entre séries', () => {
+    // Uma série: 8 × 20 + 7 × 10 = 230 s; ciclo com descanso = 290 s; total = 5 × 230 + 4 × 60 = 1390 s.
+    expect(relogio(tabata, 5_000)).toMatchObject({ fase: 'trabalho', serie: 1, ronda: 1 });
+    expect(relogio(tabata, 235_000)).toMatchObject({ fase: 'descanso', entreSeries: true, serie: 1, mostrador: 55 });
+    expect(relogio(tabata, 290_000)).toMatchObject({ fase: 'trabalho', serie: 2, ronda: 1, mostrador: 20 });
+    expect(relogio(tabata, 290_000 + 25_000)).toMatchObject({ fase: 'descanso', serie: 2, ronda: 1 });
+    expect(relogio(tabata, 1_389_000)).toMatchObject({ serie: 5, ronda: 8 });
+    expect(relogio(tabata, 1_390_000).fase).toBe('fim');
+  });
+
+  it('dá sinal ao começar cada série', () => {
+    expect(sinal(relogio(tabata, 289_900), relogio(tabata, 290_100))).toBe('longo');
+  });
+
+  it('conta as rondas de todas as séries', () => {
+    expect(terminar(aCorrer(tabata), 2e6, true).rondas).toBe(40);
+    expect(pontuacao(terminar(aCorrer(tabata), 2e6, true))?.texto).toBe('40 de 40 rondas');
+    // A meio da 2.ª série, na 3.ª ronda: 8 + 2 rondas feitas.
+    expect(terminar(aCorrer(tabata), 290_000 + 65_000).rondas).toBe(10);
+    // No descanso entre séries: a série inteira conta.
+    expect(terminar(aCorrer(tabata), 240_000).rondas).toBe(8);
+  });
+
+  it('alterna os exercícios ronda a ronda, pela ordem da lista', () => {
+    expect(itemDaRonda(tabata, 1)).toBe(0);
+    expect(itemDaRonda(tabata, 2)).toBe(1);
+    expect(itemDaRonda(tabata, 3)).toBe(0);
+    expect(itemDaRonda({ ...tabata, alternar: false }, 2)).toBeNull();
+    expect(itemDaRonda(bloco({ formato: 'amrap', alternar: true }), 1)).toBeNull();
   });
 });

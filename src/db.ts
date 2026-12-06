@@ -68,6 +68,12 @@ export interface BlocoCronometrado {
   intervaloSeg?: number;
   trabalhoSeg?: number;
   descansoSeg?: number;
+  /** EMOM e Intervalos: quantas vezes se repete o Bloco inteiro (ex.: 5 Tabatas seguidos). */
+  series?: number;
+  /** EMOM e Intervalos: descanso entre essas repetições, em segundos. */
+  descansoSeriesSeg?: number;
+  /** EMOM e Intervalos: um exercício por ronda, pela ordem da lista (ronda 1 o primeiro, ronda 2 o segundo…). */
+  alternar?: boolean;
   /** Bloco de prova Hyrox: cada item é um troço (corrida ou estação) com tempo parcial. */
   hyrox?: DivisaoHyrox;
 }

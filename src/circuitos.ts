@@ -57,11 +57,11 @@ export function novoBloco(formato: FormatoCronometrado): BlocoCronometrado {
     case 'amrap':
       return { ...base, rondas: 0, duracaoSeg: 12 * 60 };
     case 'emom':
-      return { ...base, rondas: 10, intervaloSeg: 60 };
+      return { ...base, rondas: 10, intervaloSeg: 60, series: 1, alternar: true };
     case 'fortime':
       return { ...base, rondas: 1, duracaoSeg: 20 * 60 };
     case 'intervalos':
-      return { ...base, rondas: 8, trabalhoSeg: 20, descansoSeg: 10 };
+      return { ...base, rondas: 8, trabalhoSeg: 20, descansoSeg: 10, series: 1, descansoSeriesSeg: 60, alternar: true };
   }
 }
 
@@ -96,13 +96,22 @@ export function resumoFormato(b: BlocoCronometrado): string {
     case 'amrap':
       return `AMRAP ${min(b.duracaoSeg)}`;
     case 'emom':
-      return b.intervaloSeg === 60 ? `EMOM ${b.rondas} min` : `A cada ${min(b.intervaloSeg)} × ${b.rondas}`;
+      return (b.intervaloSeg === 60 ? `EMOM ${b.rondas} min` : `A cada ${min(b.intervaloSeg)} × ${b.rondas}`) + textoSeries(b);
     case 'fortime':
       return `${b.hyrox ? 'Hyrox' : 'For Time'}${b.rondas > 1 ? `, ${b.rondas} rondas` : ''}${b.duracaoSeg ? `, limite ${min(b.duracaoSeg)}` : ''}`;
     case 'intervalos':
-      return `${b.rondas} × ${b.trabalhoSeg} s / ${b.descansoSeg} s`;
+      return `${b.rondas} × ${b.trabalhoSeg} s / ${b.descansoSeg} s` + textoSeries(b);
   }
 }
+
+/** Quantas vezes se repete o Bloco inteiro (só EMOM e Intervalos). */
+export const nSeries = (b: BlocoCronometrado) => (b.formato === 'emom' || b.formato === 'intervalos' ? Math.max(1, b.series ?? 1) : 1);
+
+const textoSeries = (b: BlocoCronometrado) =>
+  nSeries(b) > 1 ? `, ${nSeries(b)} séries${b.descansoSeriesSeg ? ` com ${b.descansoSeriesSeg} s entre séries` : ''}` : '';
+
+/** Total de rondas previstas, contando todas as séries. */
+export const rondasPrevistas = (b: BlocoCronometrado) => b.rondas * nSeries(b);
 
 export const nomeDoBloco = (b: BlocoCronometrado) => b.nome?.trim() || (b.hyrox ? `Hyrox ${NOMES_DIVISAO[b.hyrox]}` : NOMES_FORMATO[b.formato]);
 
@@ -112,8 +121,12 @@ export type Fase = 'parado' | 'preparar' | 'trabalho' | 'descanso' | 'fim';
 
 export interface EstadoRelogio {
   fase: Fase;
-  /** Ronda em curso, a partir de 1 (EMOM e Intervalos). */
+  /** Ronda em curso, a partir de 1 (EMOM e Intervalos); recomeça em cada série. */
   ronda: number;
+  /** Série em curso, a partir de 1 (EMOM e Intervalos repetidos). */
+  serie: number;
+  /** A descansar entre séries. */
+  entreSeries?: boolean;
   /** Segundos a mostrar no mostrador. */
   mostrador: number;
   /** O mostrador conta para trás. */
@@ -135,9 +148,10 @@ export function duracaoPrevistaMs(b: BlocoCronometrado): number | null {
     case 'amrap':
       return (b.duracaoSeg ?? 0) * 1000;
     case 'emom':
-      return b.rondas * (b.intervaloSeg ?? 60) * 1000;
-    case 'intervalos':
-      return (b.rondas * (b.trabalhoSeg ?? 0) + Math.max(0, b.rondas - 1) * (b.descansoSeg ?? 0)) * 1000;
+    case 'intervalos': {
+      const n = nSeries(b);
+      return n * duracaoSerieMs(b) + (n - 1) * (b.descansoSeriesSeg ?? 0) * 1000;
+    }
     case 'fortime':
       return b.duracaoSeg ? b.duracaoSeg * 1000 : null;
     case 'circuito':
@@ -145,24 +159,42 @@ export function duracaoPrevistaMs(b: BlocoCronometrado): number | null {
   }
 }
 
+/** Duração de uma série de EMOM ou Intervalos (sem descanso no fim). */
+function duracaoSerieMs(b: BlocoCronometrado): number {
+  return b.formato === 'emom'
+    ? b.rondas * (b.intervaloSeg ?? 60) * 1000
+    : (b.rondas * (b.trabalhoSeg ?? 0) + Math.max(0, b.rondas - 1) * (b.descansoSeg ?? 0)) * 1000;
+}
+
 /** Estado do relógio de um Bloco ao fim de `t` ms (negativo = a preparar). */
 export function relogio(b: BlocoCronometrado, t: number | null): EstadoRelogio {
-  const parado: EstadoRelogio = { fase: 'parado', ronda: 1, mostrador: 0, decrescente: false, progresso: 0 };
+  const parado: EstadoRelogio = { fase: 'parado', ronda: 1, serie: 1, mostrador: 0, decrescente: false, progresso: 0 };
   if (t == null) return parado;
   if (t < 0) {
-    return { fase: 'preparar', ronda: 1, mostrador: Math.ceil(-t / 1000), decrescente: true, progresso: 1 + t / (PREPARACAO_SEG * 1000) };
+    return { fase: 'preparar', ronda: 1, serie: 1, mostrador: Math.ceil(-t / 1000), decrescente: true, progresso: 1 + t / (PREPARACAO_SEG * 1000) };
   }
   const total = duracaoPrevistaMs(b);
   if (total != null && t >= total) {
-    return { fase: 'fim', ronda: Math.max(1, b.rondas), mostrador: b.formato === 'fortime' ? total / 1000 : 0, decrescente: b.formato !== 'fortime', progresso: 1 };
+    return { fase: 'fim', ronda: Math.max(1, b.rondas), serie: nSeries(b), mostrador: b.formato === 'fortime' ? total / 1000 : 0, decrescente: b.formato !== 'fortime', progresso: 1 };
+  }
+  if (nSeries(b) > 1) {
+    // Várias séries: descobre a série e o tempo dentro dela, ou o descanso entre séries.
+    const d = duracaoSerieMs(b);
+    const ciclo = d + (b.descansoSeriesSeg ?? 0) * 1000;
+    const serie = Math.floor(t / ciclo) + 1;
+    const dentro = t - (serie - 1) * ciclo;
+    if (dentro >= d) {
+      return { fase: 'descanso', entreSeries: true, ronda: b.rondas, serie, mostrador: Math.ceil((ciclo - dentro) / 1000), decrescente: true, progresso: (dentro - d) / (ciclo - d) };
+    }
+    return { ...relogio({ ...b, series: 1 }, dentro), serie };
   }
   switch (b.formato) {
     case 'amrap':
-      return { fase: 'trabalho', ronda: 1, mostrador: Math.ceil((total! - t) / 1000), decrescente: true, progresso: t / total! };
+      return { fase: 'trabalho', ronda: 1, serie: 1, mostrador: Math.ceil((total! - t) / 1000), decrescente: true, progresso: t / total! };
     case 'emom': {
       const i = (b.intervaloSeg ?? 60) * 1000;
       const dentro = t % i;
-      return { fase: 'trabalho', ronda: Math.floor(t / i) + 1, mostrador: Math.ceil((i - dentro) / 1000), decrescente: true, progresso: dentro / i };
+      return { fase: 'trabalho', ronda: Math.floor(t / i) + 1, serie: 1, mostrador: Math.ceil((i - dentro) / 1000), decrescente: true, progresso: dentro / i };
     }
     case 'intervalos': {
       const w = (b.trabalhoSeg ?? 0) * 1000;
@@ -170,12 +202,12 @@ export function relogio(b: BlocoCronometrado, t: number | null): EstadoRelogio {
       const dentro = t % ciclo;
       const ronda = Math.floor(t / ciclo) + 1;
       return dentro < w
-        ? { fase: 'trabalho', ronda, mostrador: Math.ceil((w - dentro) / 1000), decrescente: true, progresso: dentro / w }
-        : { fase: 'descanso', ronda, mostrador: Math.ceil((ciclo - dentro) / 1000), decrescente: true, progresso: (dentro - w) / (ciclo - w) };
+        ? { fase: 'trabalho', ronda, serie: 1, mostrador: Math.ceil((w - dentro) / 1000), decrescente: true, progresso: dentro / w }
+        : { fase: 'descanso', ronda, serie: 1, mostrador: Math.ceil((ciclo - dentro) / 1000), decrescente: true, progresso: (dentro - w) / (ciclo - w) };
     }
     case 'fortime':
     case 'circuito':
-      return { fase: 'trabalho', ronda: 1, mostrador: Math.floor(t / 1000), decrescente: false, progresso: total ? t / total : 0 };
+      return { fase: 'trabalho', ronda: 1, serie: 1, mostrador: Math.floor(t / 1000), decrescente: false, progresso: total ? t / total : 0 };
   }
 }
 
@@ -190,7 +222,7 @@ export function descansoCircuito(r: BlocoNaSessao, t: number): number {
 /** Os sons a tocar quando o relógio passa do estado `antes` para `depois`. */
 export function sinal(antes: EstadoRelogio, depois: EstadoRelogio): 'curto' | 'longo' | 'fim' | null {
   if (depois.fase === 'fim' && antes.fase !== 'fim') return 'fim';
-  if (antes.fase !== depois.fase || antes.ronda !== depois.ronda) {
+  if (antes.fase !== depois.fase || antes.ronda !== depois.ronda || antes.serie !== depois.serie) {
     return antes.fase === 'parado' ? null : 'longo';
   }
   if (depois.decrescente && depois.mostrador !== antes.mostrador && depois.mostrador >= 1 && depois.mostrador <= 3) return 'curto';
@@ -238,8 +270,8 @@ export function terminar(r: BlocoNaSessao, agora: number, porTempo = false): Blo
       return { ...r, fim, pausadoEm: undefined };
     case 'emom':
     case 'intervalos': {
-      const ronda = relogio(b, t);
-      const feitas = porTempo ? b.rondas : Math.max(0, ronda.ronda - 1);
+      const e = relogio(b, t);
+      const feitas = porTempo ? rondasPrevistas(b) : (e.serie - 1) * b.rondas + (e.entreSeries ? b.rondas : Math.max(0, e.ronda - 1));
       return { ...r, fim, pausadoEm: undefined, rondas: feitas };
     }
   }
@@ -286,7 +318,7 @@ export function pontuacao(r: BlocoNaSessao): Pontuacao | null {
         : { texto: `${rondas} de ${b.rondas} rondas`, valor: 1e7 - rondas, menorMelhor: true };
     case 'emom':
     case 'intervalos':
-      return { texto: `${rondas} de ${b.rondas} rondas${mais}`, valor: rondas * 10000 + extra, menorMelhor: false };
+      return { texto: `${rondas} de ${rondasPrevistas(b)} rondas${mais}`, valor: rondas * 10000 + extra, menorMelhor: false };
   }
 }
 
@@ -443,3 +475,9 @@ export function totaisHyrox(trocos: TrocoHyrox[]) {
 /** Resultados anteriores do mesmo Bloco, para comparar troço a troço. */
 export const resultadosAnteriores = (sessoes: Sessao[], blocoId: string, excetoSessaoId?: string) =>
   sessoes.filter((s) => s.fim && s.id !== excetoSessaoId).flatMap((s) => (s.blocos ?? []).filter((b) => b.plano.id === blocoId && b.fim != null));
+
+/** EMOM e Intervalos com `alternar`: o exercício desta ronda, pela ordem da lista. */
+export function itemDaRonda(b: BlocoCronometrado, ronda: number): number | null {
+  if (!b.alternar || !b.itens.length || (b.formato !== 'emom' && b.formato !== 'intervalos')) return null;
+  return (ronda - 1) % b.itens.length;
+}
